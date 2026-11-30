@@ -29,6 +29,17 @@ function getViewer() {
             step(e.key === 'ArrowRight' ? 1 : -1);
         }
     });
+    // swipe left / right on a photo gallery (phones)
+    let sx = null;
+    viewer.addEventListener('touchstart', e => { sx = gal && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+    viewer.addEventListener('touchend', e => {
+        if (sx === null || !gal)
+            return;
+        const dx = e.changedTouches[0].clientX - sx;
+        sx = null;
+        if (Math.abs(dx) > 40)
+            step(dx < 0 ? 1 : -1);
+    }, { passive: true });
     viewer.addEventListener('close', () => {
         gal = null;
         setTimeout(() => {   // wait for the 160ms fade-out (css/motion.css); skip if the viewer was opened again meanwhile

@@ -558,11 +558,6 @@ select,
         min-height: 52px;
     }
 
-    /* the date + "Book now" panel under the calendar stays tidy; the sticky bar already offers the same button */
-    .cal-side #bk-now {
-        min-height: 48px;
-    }
-
     /* equipment and studio card grids: a little tighter on phones */
     .grid.ge {
         gap: 12px;
@@ -794,19 +789,14 @@ select,
 
 
 /* ---------- Book a studio, phones: change room without leaving the calendar ----------
-   The room cards are far above the calendar, so the calendar card carries its own room switcher.
-   It sticks under the top bar while any part of the calendar card is on screen. */
+   The room tabs are far above the calendar, so the booking panel carries its own room switcher.
+   It sticks under the top bar while any part of the panel is on screen. */
 .cal-rooms {
     display: none;
 }
 
 @media (max-width: 820px) {
-    .cal-card {
-        overflow: clip;   /* "clip" (not "hidden") keeps the sticky switcher working; the rounded corners still clip */
-    }
-
     .cal-rooms {
-        grid-column: 1 / -1;
         position: sticky;
         top: 70px;        /* just under the floating top bar and its backing strip */
         z-index: 20;

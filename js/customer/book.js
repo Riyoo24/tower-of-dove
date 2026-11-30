@@ -1,5 +1,5 @@
 /* =====================================================================
-   customer/book.js - "Book a studio" tab: studio picker and calendar
+   customer/book.js - "Book a studio" tab: studio tabs, photo gallery, calendar and the selected-day section
    DB: reads busy slots through shared/availability.js (rpc get_busy_slots).
    ===================================================================== */
 
@@ -7,12 +7,10 @@ import { state } from './state.js';
 import { openBook } from './bookingForm.js';
 import { blockMessage, isBlocked } from './damageBlock.js';
 import { firstBookableDate, isPastSlot, lastBookableDate, loadBusy, takenSlots } from '../shared/availability.js';
-import { studioThumb } from '../shared/cards.js';
-import { cachedAvailLine, fillAvailLines } from '../shared/liveAvail.js';
-import { flipCard, specsButton } from '../shared/roomFlip.js';
-import { showRoomStatus } from '../shared/roomStatus.js';
+import { openImageViewer } from '../shared/imageViewer.js';
+import { studioAvailability } from '../shared/liveAvail.js';
 import { STUDIOS, isClosed } from '../shared/catalog.js';
-import { $, SLOTS, badge, esc, longDate, manilaDay, pad, peso, specsOf, toast } from '../shared/utils.js';
+import { $, SLOTS, esc, longDate, manilaDay, pad, peso, reducedMotion, specsOf, toast } from '../shared/utils.js';
 
 /* A day is fully booked (red) only when it can still be booked and every hour that is left is taken.
    Past days are never red, and neither is a day with no hours left to book (like today after closing);
@@ -47,10 +45,16 @@ async function bookNow() {
         state.selDate = ds;
         state.calMonth = new Date(ds + 'T00:00');
         state.calMonth.setDate(1);
-        await refreshBook();   // only select the next available day; the customer presses Book Now again to open the form
+        selHour = null;
+        await refreshBook();   // only select the next available day; the customer picks a start time and presses Book Now again
+        openDay();
         return toast(`${wasToday ? 'Today is' : 'That day is'} fully booked. We selected ${longDate(ds)} for you.`);
     }
-    return openBook();
+    if (selHour === null) {   // a start time is picked in the panel first
+        toast('Pick a start time first.');
+        return openDay();
+    }
+    return openBook(selHour);
 }
 
 /* ============================ 2. BOOK A STUDIO ============================ */
@@ -104,9 +108,11 @@ async function pickQuick(kind) {
     if (!ds || ds < q.first || ds > q.last)
         return;
     state.selDate = ds;
+    selHour = null;
     state.calMonth = new Date(ds + 'T00:00');
     state.calMonth.setDate(1);
     await refreshBook();
+    openDay();
 }
 
 /* "Sat, 21 November" for the selected-day panel */
@@ -118,157 +124,340 @@ const shortDayDate = iso => {
 /* "10:00 AM" -> "10 AM" */
 const hourLabel = t => t.replace(':00', '');
 
-/* "Studio A · Drum and full band room": the first plain line of the studio description
-   (headings that end with ":" and "-" list lines are skipped). */
-const roomLine = s => {
-    const line = String(s.desc || '').split(/\r?\n/).map(l => l.trim()).find(l => l && !l.endsWith(':') && !l.startsWith('-'));
-    return `Studio ${s.id}${line ? ' \u00b7 ' + line : ''}`;
+/* "Studio A" tab label: the first plain line of the description is the short tagline */
+const tagOf = s => {
+    const facts = [s.capacity ? `Up to ${s.capacity} players` : '', s.sqm ? `${s.sqm} sqm` : ''].filter(Boolean).join(' \u00b7 ');
+    const t = specsOf(s.desc, s.specs).tagline || '';
+    return facts || (/^room$/i.test(t.trim()) ? '' : t);
 };
 
-/* Room card front: only the short description and a "See room specs" button. The button turns the card over to all
-   the specs, like the room cards on the home page (shared/roomFlip.js). */
-function roomCard(s, i) {
-    const { tagline, items, notes } = specsOf(s.desc, s.specs);
-    const key = 'b' + i;
-    const front = `${studioThumb(s)}
-      <div class="row"><h3>Studio ${s.id}</h3>${isClosed(s) ? badge(s.status) : `<span class="hx-b" data-room-status="${i}"><i></i>Checking...</span>`}</div>
-      <div class="rm-body pk-body">${tagline ? `<p class="rm-tag">${esc(tagline)}</p>` : ''}${items.length ? specsButton(key) : ''}</div>
-      ${cachedAvailLine(i)}
-      <p style="margin-top:6px"><b>${peso(s.rate)}</b> <span class="mut">per hour</span></p>`;
-    return flipCard(key, s, items, notes, front);
+/* ---- UI state that is not part of the booking itself ---- */
+let selHour = null;      // start time the customer tapped in the selected-day section (index into SLOTS), or null
+let photoIdx = 0;        // photo shown in the gallery
+let galleryKey = '';     // which studio the gallery was drawn for
+let lastDay = null;      // the calendar day that was selected on the last draw
+let calKey = '';         // which studio + month the calendar grid was drawn for
+
+const $$ = sel => [...document.querySelectorAll(sel)];
+const BK_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
+
+/* Replay the soft entrance on elements whose content was just swapped (a transition, so it retargets on fast clicks). */
+function fx(sel) {
+    const els = $$(sel);
+    els.forEach((el, i) => {
+        el.style.setProperty('--d', i * 40 + 'ms');
+        el.classList.add('fx', 'fx-pre');
+    });
+    void document.body.offsetWidth;
+    requestAnimationFrame(() => els.forEach(el => el.classList.remove('fx-pre')));
 }
 
-let lastDay = null;      // the calendar day that was selected on the last draw
-let lastPicked = null;   // the studio card that was selected on the last draw
+const ICON = {
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M16 4.5a3.5 3.5 0 010 7M22 20c0-2.5-1.5-4.2-4-5"/>',
+    size: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+};
+const fact = (ic, k, v) => `<li class="fx"><span class="f-ic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[ic]}</svg></span><span><small>${k}</small>${v}</span></li>`;
 
-function renderBook() {
-    if (state.selDate < firstBookableDate())
-        state.selDate = firstBookableDate();   // the page was left open past closing time
-    // the red border "draws itself" only on the card that was just clicked, not every time the page redraws (e.g. a date click)
-    const drawIdx = lastPicked !== null && lastPicked !== state.selStudio ? state.selStudio : -1;
-    lastPicked = state.selStudio;
-    // The room cards are drawn once and then only get their classes updated. Redrawing them on every click would
-    // replace a card that is still turning back over, and cut its flip animation short.
-    const grid = $('#cs');
-    const sig = STUDIOS.map(s => [s.id, s.img, s.desc, s.specs, s.rate, s.status].join('|')).join('~');
-    if (grid.dataset.sig !== sig || grid.children.length !== STUDIOS.length) {
-        grid.dataset.sig = sig;
-        grid.innerHTML = STUDIOS.map((s, i) => `
-    <div class="card pick" data-i="${i}">
-      <svg class="pk-b" aria-hidden="true" focusable="false"><rect pathLength="1"></rect><rect class="m" pathLength="1"></rect></svg>
-      ${roomCard(s, i)}
-    </div>`).join('');
-        showRoomStatus();
+/* a studio without photos gets its letter on the studio's own colours, like the old room cards did */
+const placeholder = s => `<div class="sl on ph-none" style="background:linear-gradient(135deg,${esc(s.c1 || '#26262C')},${esc(s.c2 || '#17171B')})" role="img" aria-label="No photo yet for Studio ${esc(s.id)}"><b>${esc(s.id)}</b></div>`;
+
+/* ---------------------------- studio tabs and gallery ---------------------------- */
+
+function renderRooms() {
+    const tabs = $('#cs');
+    const sig = STUDIOS.map(s => [s.id, s.photos?.[0] || s.img, s.desc, s.specs, s.rate, s.status].join('|')).join('~');
+    if (tabs.dataset.sig !== sig || !tabs.querySelector('.rt')) {
+        tabs.dataset.sig = sig;
+        tabs.innerHTML = STUDIOS.map((s, i) => {
+            const src = s.photos?.[0] || s.img;
+            return `<button type="button" role="tab" class="rt${isClosed(s) ? ' closed' : ''}" data-room="${i}">
+        <span class="rt-img">${src ? `<img src="${esc(src)}" alt="" width="64" height="48" loading="lazy">` : ''}</span>
+        <span class="rt-t"><span class="rt-n">Studio ${esc(s.id)}</span><span class="rt-d${isClosed(s) ? ' warn' : ''}">${isClosed(s) ? 'Closed for maintenance' : esc(tagOf(s))}</span></span>
+        <span class="rt-r">${esc(peso(s.rate))}<small>/hr</small></span></button>`;
+        }).join('');
     }
-    [...grid.children].forEach((card, i) => {
-        card.classList.toggle('sel', i === state.selStudio);
-        card.classList.remove('draw');
-        if (i === drawIdx) {
-            void card.offsetWidth;   // restart the border animation
-            card.classList.add('draw');
-        }
+    $$('#cs .rt').forEach(el => {
+        const on = +el.dataset.room === state.selStudio;
+        el.classList.toggle('sel', on);
+        el.setAttribute('aria-selected', on);
     });
+    // phone room switcher inside the booking panel (css/mobile.css shows it on phones only)
+    const rooms = $('#cal-rooms');
+    rooms.style.setProperty('--n', STUDIOS.length || 4);
+    rooms.innerHTML = STUDIOS.map((s, i) => `
+      <button type="button" class="rm${i === state.selStudio ? ' on' : ''}${isClosed(s) ? ' closed' : ''}" data-room="${i}" aria-pressed="${i === state.selStudio}">
+        <b>Studio ${esc(s.id)}</b><small>${isClosed(s) ? 'Closed' : esc(peso(s.rate)) + '/h'}</small>
+      </button>`).join('');
+}
 
-    fillAvailLines($('#cs'));
+function paintPhoto() {
+    const s = STUDIOS[state.selStudio], n = s.photos?.length || 0;
+    $$('#slides .sl').forEach((el, i) => el.classList.toggle('on', i === photoIdx));
+    $$('#strip .th').forEach((el, i) => {
+        el.classList.toggle('on', i === photoIdx);
+        i === photoIdx ? el.setAttribute('aria-current', 'true') : el.removeAttribute('aria-current');
+    });
+    $('#pcount').textContent = n > 1 ? `${photoIdx + 1} / ${n}` : '';
+}
 
+function renderGallery() {
+    const s = STUDIOS[state.selStudio], key = state.selStudio + '|' + (s.photos || []).join(',');
+    const photos = s.photos || [], n = photos.length;
+    if (galleryKey !== key) {
+        galleryKey = key;
+        photoIdx = 0;
+        $('#slides').innerHTML = n
+            ? photos.map((p, i) => `<img class="sl" src="${esc(p)}" alt="Studio ${esc(s.id)}, photo ${i + 1}" decoding="async">`).join('')
+            : placeholder(s);
+        $('#strip').innerHTML = n > 1
+            ? photos.map((p, i) => `<button type="button" class="th" data-photo="${i}" aria-label="Show photo ${i + 1} of ${n}"><img src="${esc(p)}" alt="" decoding="async"></button>`).join('')
+            : '';
+        $('#strip').hidden = n < 2;
+        $('#stage').setAttribute('aria-label', `Studio ${s.id} photos`);
+        $('#big').hidden = !n;
+        $('#prev').hidden = $('#next').hidden = n < 2;
+        const { tagline, items } = specsOf(s.desc, s.specs);
+        const facts = [];
+        if (s.capacity) facts.push(fact('users', 'Fits', `Up to ${s.capacity} ${s.capacity === 1 ? 'player' : 'players'}`));
+        if (s.sqm) facts.push(fact('size', 'Room size', `${s.sqm} sqm`));
+        facts.push(fact('clock', 'Open', '10 AM &ndash; 10 PM daily'));
+        $('#facts').innerHTML = facts.join('');
+        $('#about').textContent = s.about || tagline || '';
+        $('#gear').innerHTML = items.map((g, i) => `<li class="fx" style="--d:${i * 35}ms">${esc(g)}</li>`).join('');
+        $('#gear').closest('.card').hidden = !items.length;
+        fx('#facts li, .about .card, #gear li');
+        paintPhoto();
+    }
+    // "5 hours free today": same source as the live availability line on the home cards
+    const bd = $('#badge'), closed = isClosed(s);
+    bd.className = 'hx-b bk-badge' + (closed ? ' warn' : '');
+    bd.innerHTML = '<i></i>' + (closed ? 'Closed for maintenance' : 'Checking...');
+    if (!closed) {
+        const si = state.selStudio;
+        studioAvailability(si).then(res => {
+            if (si !== state.selStudio) return;
+            bd.className = 'hx-b bk-badge ' + (res.left ? 'ok' : '');
+            bd.innerHTML = '<i></i>' + (res.left ? `${res.left} ${res.left === 1 ? 'hour' : 'hours'} free ${res.when}` : `Fully booked ${res.when}`);
+        });
+    }
+}
+
+function setPhoto(i) {
+    const n = STUDIOS[state.selStudio].photos?.length || 0;
+    if (!n) return;
+    photoIdx = (i + n) % n;
+    paintPhoto();
+}
+
+function openGallery() {
+    const s = STUDIOS[state.selStudio], photos = s.photos || [];
+    if (photos.length)
+        openImageViewer({ url: photos[photoIdx], title: `Studio ${s.id}`, gallery: photos, index: photoIdx });
+}
+
+/* ---------------------------- the booking panel ---------------------------- */
+
+/* Gliding: the selected-day section is still growing while it opens, so the target is recomputed every frame.
+   Desktop scrolls inside the panel; tablet and phone scroll the page. Native smooth scroll is not used
+   (the page has scroll-behavior:smooth, which would fight this loop). */
+let glideRaf = 0;
+function glideTo(sel, gap) {
+    const sc = $('.bk-scroll'), el = $(sel), inner = innerWidth > 1100;
+    if (!el) return;
+    const top = () => {
+        if (inner)
+            return Math.max(0, sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - gap);
+        const rm = $('#cal-rooms');
+        const under = (parseFloat(getComputedStyle(rm).top) || 70) + (rm.offsetHeight || 0);
+        const topY = scrollY + el.getBoundingClientRect().top - under - gap;
+        if (sel !== '#p-time')
+            return Math.max(0, topY);
+        // opening the day section on a phone: keep the last calendar rows above it and end just above the Book bar
+        const sb = $('#bk-sticky'), cs = sb && getComputedStyle(sb), fixed = cs && cs.position === 'fixed' && cs.display !== 'none';
+        const base = fixed ? sb.getBoundingClientRect().top : innerHeight;
+        const endY = scrollY + $('.bk-panel').getBoundingClientRect().bottom - base + 14;
+        return Math.max(0, Math.min(endY, topY));
+    };
+    const cur = () => inner ? sc.scrollTop : scrollY;
+    const put = y => inner ? (sc.scrollTop = y) : scrollTo({ top: y, behavior: 'instant' });
+    cancelAnimationFrame(glideRaf);
+    if (reducedMotion()) return put(top());
+    const t0 = performance.now();
+    const step = now => {
+        const y = top(), d = y - cur();
+        put(Math.abs(d) < 1 ? y : cur() + d * 0.18);
+        if (now - t0 < 700 && Math.abs(d) >= 1) glideRaf = requestAnimationFrame(step);
+    };
+    step(t0);
+}
+
+function openDay() {
+    $('#p-time').classList.add('open');
+    $('.bk-panel').classList.add('picked');
+    requestAnimationFrame(() => glideTo('#p-time', 12));
+}
+
+function closeDay(glide = true) {
+    $('#p-time').classList.remove('open');
+    $('.bk-panel').classList.remove('picked');
+    if (glide) glideTo('.s-day', 0);
+}
+
+function renderCalendar() {
     const y = state.calMonth.getFullYear(), m = state.calMonth.getMonth();
-    const firstWeekday = new Date(y, m, 1).getDay();
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
-    $('#cal-t').textContent = state.calMonth.toLocaleDateString('en-US', {
-        month: 'long',
-        year: 'numeric'
-    });
-
+    $('#cal-t').textContent = state.calMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     const first = firstBookableDate(), last = lastBookableDate();
+    const firstMonth = new Date(first + 'T00:00'), lastMonth = new Date(last + 'T00:00');
+    $('#cal-p').disabled = y * 12 + m <= firstMonth.getFullYear() * 12 + firstMonth.getMonth();
+    $('#cal-n').disabled = y * 12 + m >= lastMonth.getFullYear() * 12 + lastMonth.getMonth();
+
+    const key = state.selStudio + '|' + y + '-' + m;
+    const closed = isClosed(STUDIOS[state.selStudio]);
+    if (calKey === key && $('#cal .cd')) {   // same month: only move the selection
+        $$('#cal .cd').forEach(b => {
+            const on = b.dataset.d === state.selDate;
+            b.classList.toggle('sel', on);
+            b.setAttribute('aria-pressed', on);
+        });
+        lastDay = state.selDate;
+        return;
+    }
+    calKey = key;
+    const firstWeekday = new Date(y, m, 1).getDay(), daysInMonth = new Date(y, m + 1, 0).getDate();
     let html = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<small class="mut">${d}</small>`).join('')
         + '<span></span>'.repeat(firstWeekday);
     for (let d = 1; d <= daysInMonth; d++) {
         const ds = `${y}-${pad(m + 1)}-${pad(d)}`;
         const n = takenSlots(state.selStudio, ds).size;
-        // the selected day keeps its red (fully booked) or shaded (partly booked) background; 'sel' only adds the outline
         const cls = [dayIsFull(state.selStudio, ds) ? 'full' : n ? 'part' : '', ds === state.selDate ? 'sel' : ''].join(' ').trim();
         const isSel = ds === state.selDate;
-        const draw = isSel && lastDay !== null && lastDay !== state.selDate ? ' draw' : '';   // the border draws itself only on a day that was just clicked
+        const draw = isSel && lastDay !== null && lastDay !== state.selDate ? ' draw' : '';
         const border = isSel ? '<svg class="pk-b" aria-hidden="true" focusable="false"><rect pathLength="1"></rect><rect class="m" pathLength="1"></rect></svg>' : '';
-        html += `<button class="cd ${cls}${draw}" data-d="${ds}" aria-pressed="${isSel}" ${ds < first || ds > last ? 'disabled' : ''}>${border}${d}<i>${n ? n + 'h' : ''}</i></button>`;
+        html += `<button type="button" class="cd ${cls}${draw}" data-d="${ds}" aria-pressed="${isSel}" aria-label="${esc(longDate(ds))}${n ? ', ' + n + ' hours taken' : ''}" ${ds < first || ds > last || closed ? 'disabled' : ''}>${border}${d}<i>${n ? n + 'h' : ''}</i></button>`;
     }
     $('#cal').innerHTML = html;
     lastDay = state.selDate;
+    fx('#cal');
+}
 
-    // phone room switcher inside the calendar card (css/mobile.css shows it on phones only)
-    const rooms = $('#cal-rooms');
-    if (rooms) {
-        rooms.style.setProperty('--n', STUDIOS.length || 4);
-        rooms.innerHTML = STUDIOS.map((s, i) => `
-      <button type="button" class="rm${i === state.selStudio ? ' on' : ''}${isClosed(s) ? ' closed' : ''}" data-room="${i}" aria-pressed="${i === state.selStudio}">
-        <b>Studio ${esc(s.id)}</b><small>${isClosed(s) ? 'Closed' : esc(peso(s.rate)) + '/h'}</small>
-      </button>`).join('');
-    }
-    renderQuick();
-
-    // selected-day panel: date, room, one chip per start time (free / taken) and the hourly rate
-    const room = STUDIOS[state.selStudio];
-    const roomClosed = isClosed(room);
+function renderHours() {
+    const room = STUDIOS[state.selStudio], roomClosed = isClosed(room);
     const taken = takenSlots(state.selStudio, state.selDate);
     const isTaken = i => roomClosed || taken.has(i) || isPastSlot(state.selDate, i);
     const free = SLOTS.filter((_, i) => !isTaken(i)).length;
     $('#cal-date').textContent = shortDayDate(state.selDate);
-    $('#cal-room').textContent = roomLine(room);
     const freeEl = $('#cal-free');
     freeEl.textContent = roomClosed ? 'Closed' : `${free} free`;
     freeEl.classList.toggle('none', roomClosed || free === 0);
-    $('#dayocc').innerHTML = SLOTS.map((t, i) => !roomClosed && !taken.has(i) && isPastSlot(state.selDate, i)
-        ? `<span class="hr taken past" title="Time has passed">${esc(hourLabel(t))}<span class="sr">, time has passed</span></span>`
+    const st = i => ` fx fx-pre" style="--d:${i * 18}ms`;
+    $('#hours').innerHTML = SLOTS.map((t, i) => !roomClosed && !taken.has(i) && isPastSlot(state.selDate, i)
+        ? `<span class="hr taken past${st(i)}" title="Time has passed">${esc(hourLabel(t))}<span class="sr">, time has passed</span></span>`
         : isTaken(i)
-        ? `<span class="hr taken" title="Taken">${esc(hourLabel(t))}<span class="sr">, taken</span></span>`
-        : `<span class="hr free" title="Free">${esc(hourLabel(t))}<span class="sr">, free</span></span>`).join('');
-    $('#cal-rate').innerHTML = room.rate > 0
-        ? `Rate for this room: <b>${esc(peso(room.rate))}</b> per hour. Choose your start time and length next.`
-        : '';
-
-    const closed = roomClosed;
-    $('#bk-now').disabled = closed;
-
-    // phone bar: the selected studio, its hourly price and the selected day
-    const sel = STUDIOS[state.selStudio];
-    $('#sb-studio').textContent = `Studio ${sel.id}`;
-    $('#sb-sub').textContent = `${peso(sel.rate)} per hour \u00b7 ${longDate(state.selDate)}`;
-    $('#bk-now-m').disabled = closed;
+        ? `<span class="hr taken${st(i)}" title="Taken">${esc(hourLabel(t))}<span class="sr">, taken</span></span>`
+        : `<button type="button" class="hr free${st(i)}" data-h="${i}" aria-pressed="false">${esc(hourLabel(t))}</button>`).join('');
+    requestAnimationFrame(() => $$('#hours .hr').forEach(el => el.classList.remove('fx-pre')));
 }
 
-/* Load the month's taken hours from the database, then draw the calendar. */
+/* summary, Book button, phone bar: they follow the room, the day and the chosen start time */
+function updateBook(pop) {
+    const room = STUDIOS[state.selStudio], closed = isClosed(room), has = selHour !== null;
+    $$('#hours button.hr').forEach(el => {
+        const on = +el.dataset.h === selHour;
+        el.classList.toggle('sel', on);
+        el.setAttribute('aria-pressed', on);
+    });
+    $('#p-name').textContent = `Studio ${room.id}`;
+    $('#p-rate').innerHTML = `${esc(peso(room.rate))} <span>per hour</span>`;
+    $('#p-closed').hidden = !closed;
+    $('#p-open').hidden = closed;
+    $('#p-time').hidden = closed;
+    $('#bk-cta').hidden = closed;
+    $('#sum').classList.toggle('on', has);
+    if (has) {
+        $('#sum-t').textContent = `${shortDayDate(state.selDate)} · ${hourLabel(SLOTS[selHour])}`;
+        $('#sum-p').textContent = peso(room.rate);
+    }
+    const label = has ? `Book ${hourLabel(SLOTS[selHour])}` : 'Book now';
+    $('#bk-now').innerHTML = has ? `${esc(label)} &rarr;` : 'Book now &rarr;';
+    $('#bk-now').disabled = closed;
+    $('#bk-now-m').textContent = label;
+    $('#bk-now-m').disabled = closed;
+    $('#sb-studio').textContent = `Studio ${room.id}`;
+    $('#sb-sub').textContent = `${peso(room.rate)} per hour · ${longDate(state.selDate)}${has ? ' · ' + hourLabel(SLOTS[selHour]) : ''}`;
+    const btn = $('#bk-now');
+    if (pop && has && !reducedMotion() && btn.animate)
+        btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.025)' }, { transform: 'scale(1)' }], { duration: 280, easing: BK_OUT });
+}
+
+function renderBook() {
+    if (state.selDate < firstBookableDate())
+        state.selDate = firstBookableDate();   // the page was left open past closing time
+    renderRooms();
+    renderGallery();
+    renderCalendar();
+    renderQuick();
+    renderHours();
+    updateBook();
+}
+
+/* Load the month's taken hours from the database, then draw everything. */
 export async function refreshBook() {
+    calKey = '';   // the busy hours may have changed: draw the month again
     const y = state.calMonth.getFullYear(), m = state.calMonth.getMonth();
     await loadBusy(state.selStudio, `${y}-${pad(m + 1)}-01`, `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`);
     renderBook();
 }
 
 export function initBookTab() {
-    $('#c-book').addEventListener('click', e => {
-        const pick = e.target.closest('.pick'), day = e.target.closest('.cd'), room = e.target.closest('[data-room]');
-        const quick = e.target.closest('[data-quick]');
-        if (e.target.closest('[data-flip]'))
-            return;   // the room specs button and x turn the card over (shared/roomFlip.js) without picking the room
-        if (e.target.closest('.rm-panel'))
-            return;   // clicks inside the open list do nothing
-        if (quick)
-            return pickQuick(quick.dataset.quick);
-        if (pick)
-            state.selStudio = +pick.dataset.i;
-        else if (room)
-            state.selStudio = +room.dataset.room;   // same as tapping a room card, without scrolling back up
-        else if (day)
-            state.selDate = day.dataset.d;
-        else if (e.target.closest('#cal-p'))
-            state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth() - 1, 1);
-        else if (e.target.closest('#cal-n'))
-            state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth() + 1, 1);
-        else if (e.target.closest('#bk-now, #bk-now-m'))
-            return bookNow();
-        else
-            return;
-        (day ? renderBook : refreshBook)();
+    $('#c-book').addEventListener('click', async e => {
+        const t = e.target;
+        let el;
+        if ((el = t.closest('[data-room]'))) {
+            const i = +el.dataset.room;
+            if (i === state.selStudio) return;
+            state.selStudio = i;
+            selHour = null;
+            closeDay(false);
+            return refreshBook();
+        }
+        if ((el = t.closest('[data-photo]'))) return setPhoto(+el.dataset.photo);
+        if (t.closest('#prev')) return setPhoto(photoIdx - 1);
+        if (t.closest('#next')) return setPhoto(photoIdx + 1);
+        if (t.closest('#big')) return openGallery();
+        if ((el = t.closest('[data-quick]'))) return pickQuick(el.dataset.quick);
+        if ((el = t.closest('.cd'))) {
+            if (isBlocked()) return toast(blockMessage());
+            state.selDate = el.dataset.d;
+            selHour = null;
+            renderBook();
+            return openDay();
+        }
+        if ((el = t.closest('button.hr'))) {
+            selHour = selHour === +el.dataset.h ? null : +el.dataset.h;
+            return updateBook(true);
+        }
+        if (t.closest('#chg-day')) {
+            selHour = null;
+            updateBook();
+            return closeDay();
+        }
+        if (t.closest('#cal-p') || t.closest('#cal-n')) {
+            state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth() + (t.closest('#cal-p') ? -1 : 1), 1);
+            return refreshBook();
+        }
+        if (t.closest('#bk-now, #bk-now-m')) return bookNow();
     });
+    // swipe on the main photo
+    let x0 = null;
+    const stage = $('#stage');
+    stage.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+    stage.addEventListener('touchend', e => {
+        if (x0 === null) return;
+        const dx = e.changedTouches[0].clientX - x0;
+        x0 = null;
+        if (Math.abs(dx) > 40) setPhoto(photoIdx + (dx < 0 ? 1 : -1));
+    }, { passive: true });
 }
 
 /* ---- success pop-up: stays open until the customer presses Done (no timer) ---- */

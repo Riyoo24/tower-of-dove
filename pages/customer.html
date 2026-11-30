@@ -232,45 +232,79 @@
           <div>
             <span class="eyebrow">Rehearsal rooms</span>
             <h1>Book a studio</h1>
-            <p class="sub">Pick a room and check the calendar for occupied times. Your slot is held for up to 10 minutes while you fill in the form, and released sooner after 2 minutes of inactivity.</p>
+            <p class="sub">Look around each room, then pick a day and a start time. Your slot is held for up to 10 minutes while you fill in the form, and released sooner after 2 minutes of inactivity.</p>
           </div>
           <div class="pg-chips" aria-hidden="true"><span>Open daily 10 AM &ndash; 10 PM</span><span>50% GCash down payment</span></div>
         </header>
         <div class="blockbar-slot"></div>
 
-        <div class="grid ge" id="cs"></div>
+        <div class="bk-rooms" id="cs" role="tablist" aria-label="Choose a studio"></div>
 
-        <div class="quick" id="bk-quick" role="group" aria-label="Quick date picks"></div>
-
-        <div class="card cal-card">
-          <!-- Phones only: switch room right at the calendar (sticks under the top bar while the calendar is on screen) -->
-          <div class="cal-rooms" id="cal-rooms" role="group" aria-label="Choose a studio"></div>
-          <div class="cal-main">
-            <div class="cal-head">
-              <button class="btn line cal-nav" id="cal-p" aria-label="Previous month">&lsaquo;</button>
-              <h3 id="cal-t"></h3>
-              <button class="btn line cal-nav" id="cal-n" aria-label="Next month">&rsaquo;</button>
+        <div class="bk-layout">
+          <section class="bk-left" aria-label="Room photos and details">
+            <div class="stage" id="stage" role="group" aria-roledescription="carousel">
+              <div id="slides"></div>
+              <button type="button" class="zoom" id="big" aria-label="Enlarge photo"></button>
+              <div class="shade"></div>
+              <span class="hx-b bk-badge" id="badge"></span>
+              <button type="button" class="round l" id="prev" aria-label="Previous photo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+              <button type="button" class="round r" id="next" aria-label="Next photo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+              <span class="pill l" id="pcount" aria-live="polite"></span>
             </div>
-            <div class="cal" id="cal"></div>
-            <ul class="cal-legend" aria-label="Calendar key">
-              <li><i class="lg-sel"></i>Selected</li>
-              <li><i class="lg-part"></i>Partly booked</li>
-              <li><i class="lg-full"></i>Fully booked</li>
-            </ul>
-          </div>
-          <aside class="cal-side">
-            <span class="cal-eyebrow">Your selected day</span>
-            <h3 class="cal-date" id="cal-date"></h3>
-            <p class="cal-room" id="cal-room"></p>
-            <div class="cal-hours-head"><span>Hours on this day</span><b id="cal-free"></b></div>
-            <!-- one chip per start time: green = free, dim = taken (drawn by customer/book.js) -->
-            <div class="hr-grid" id="dayocc"></div>
-            <ul class="hr-key" aria-hidden="true">
-              <li><i class="k-free"></i>Free</li>
-              <li><i class="k-taken"></i>Taken</li>
-            </ul>
-            <p class="cal-rate" id="cal-rate"></p>
-            <button class="btn gold lg full" id="bk-now">Book now &rarr;</button>
+            <div class="strip" id="strip"></div>
+            <ul class="facts" id="facts"></ul>
+            <div class="about">
+              <div class="card"><h3>About this room</h3><p id="about"></p></div>
+              <div class="card"><h3>Included gear</h3><ul class="gear" id="gear"></ul></div>
+            </div>
+          </section>
+
+          <aside class="card bk-panel" aria-label="Pick a day and a start time">
+            <!-- Phones only: switch room right at the calendar (sticks under the top bar while the panel is on screen) -->
+            <div class="cal-rooms" id="cal-rooms" role="group" aria-label="Choose a studio"></div>
+            <div class="bk-scroll">
+              <div class="bk-in">
+                <div class="snap s-day">
+                  <div class="bk-top"><h2 id="p-name"></h2><b id="p-rate"></b></div>
+                  <div id="p-closed" class="bk-off" hidden>This room is closed for maintenance. Pick another studio to book.</div>
+                  <div id="p-open">
+                    <div class="quick" id="bk-quick" role="group" aria-label="Quick date picks"></div>
+                    <div class="cal-head">
+                      <button type="button" class="btn line cal-nav" id="cal-p" aria-label="Previous month">&lsaquo;</button>
+                      <h3 id="cal-t"></h3>
+                      <button type="button" class="btn line cal-nav" id="cal-n" aria-label="Next month">&rsaquo;</button>
+                    </div>
+                    <div class="cal" id="cal"></div>
+                    <ul class="cal-legend" aria-label="Calendar key">
+                      <li><i class="lg-sel"></i>Selected</li>
+                      <li><i class="lg-part"></i>Partly booked</li>
+                      <li><i class="lg-full"></i>Fully booked</li>
+                    </ul>
+                    <p class="bk-hint mut"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pick a day to see the free start times.</p>
+                  </div>
+                </div>
+                <!-- closed until a day is picked; opens under the calendar (customer/book.js) -->
+                <div class="snap s-time" id="p-time">
+                  <div class="bk-sel"><div class="bk-sel-in">
+                    <div class="sel-head"><span class="cal-eyebrow">Your selected day</span><button type="button" class="linkbtn" id="chg-day">Change day</button></div>
+                    <h3 class="cal-date" id="cal-date"></h3>
+                    <div class="cal-hours-head"><span>Pick a start time</span><b id="cal-free"></b></div>
+                    <!-- one button per free start time, dim = taken (drawn by customer/book.js) -->
+                    <div class="hr-grid" id="hours" role="group" aria-label="Start time"></div>
+                    <ul class="hr-key" aria-hidden="true">
+                      <li><i class="k-free"></i>Free</li>
+                      <li><i class="k-sel"></i>Selected</li>
+                      <li><i class="k-taken"></i>Taken</li>
+                    </ul>
+                  </div></div>
+                </div>
+              </div>
+            </div>
+            <div class="bk-cta" id="bk-cta">
+              <div class="sum" id="sum" aria-live="polite"><div class="sum-in"><div class="sum-box"><div><small>Your slot</small><b id="sum-t"></b></div><div class="sum-r"><b id="sum-p"></b><small>per hour</small></div></div></div></div>
+              <button type="button" class="btn gold lg full" id="bk-now">Book now &rarr;</button>
+              <p class="bk-note">Your slot is held for up to 10 minutes while you fill in the form.</p>
+            </div>
           </aside>
         </div>
 

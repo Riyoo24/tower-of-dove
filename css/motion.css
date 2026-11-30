@@ -900,7 +900,7 @@ tbody tr:not(.expand-row):not(.grp-row):not(.why-row):hover td {
     }
 
     /* calendar title and day-occupancy changes fade in */
-    #dayocc>*,
+    #hours>*,
     #cal-t {
         animation: fadeIn .3s ease-out;
     }

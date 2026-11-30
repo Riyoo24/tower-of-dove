@@ -72,6 +72,35 @@
             + '<div class="sk-cap">' + bar('16%', 'sk-pill') + bar('30%', 'sk-title') + bar('48%')
             + '<div class="sk-row sk-foot">' + bar('18%', 'sk-h') + bar('24%', 'sk-btn') + '</div></div></div>';
     }
+    /* ---- Book a studio: shaped like the real page (room tabs, gallery, facts, booking panel) ---- */
+    /* one room tab: photo, name + short line, price (same box as the real .rt, so nothing jumps) */
+    function roomTab(i) {
+        return '<div class="rt sk sk-rt" aria-hidden="true">' + (i ? '' : SR) + '<span class="rt-img sk-b"></span>'
+            + '<span class="rt-t">' + bar('58%', 'sk-h') + bar('82%', 'sk-bk-sub') + '</span>' + bar('46px', 'sk-bk-price') + '</div>';
+    }
+    /* left column: main photo, five thumbnails, three fact tiles, About + Included gear */
+    function bkLeft() {
+        var th = many(5, function () { return '<i class="sk-b sk-bk-th"></i>'; });
+        var fact = many(3, function () { return '<li><i class="sk-b sk-bk-ic"></i><span>' + bar('46px', 'sk-bk-sub') + bar('96px', 'sk-h') + '</span></li>'; });
+        var lines = function (n) { return many(n, function (i) { return bar(['100%', '92%', '76%', '84%', '64%'][i % 5], 'sk-bk-ln'); }); };
+        return '<div class="sk-bk sk-bk-left" role="status" aria-label="Loading studio details">' + SR
+            + '<div class="sk-b sk-bk-stage"></div><div class="sk-bk-strip">' + th + '</div>'
+            + '<ul class="sk-bk-facts">' + fact + '</ul>'
+            + '<div class="sk-bk-about"><div class="card">' + bar('44%', 'sk-h') + lines(3) + '</div><div class="card">' + bar('50%', 'sk-h') + lines(5) + '</div></div></div>';
+    }
+    /* booking panel: name + price, quick chips, month header, weekdays, five weeks of days, key, Book now bar */
+    function bkPanel() {
+        var chips = [64, 82, 98, 108].map(function (w) { return bar(w + 'px', 'sk-bk-chip'); }).join('');
+        var wk = many(7, function () { return bar('60%', 'sk-bk-wd'); });
+        var days = many(35, function () { return '<i class="sk-b sk-bk-cd"></i>'; });
+        var key = many(3, function (i) { return '<span><i class="sk-b sk-bk-dot"></i>' + bar(['58px', '88px', '84px'][i], 'sk-bk-ln') + '</span>'; });
+        return '<div class="sk-bk sk-bk-panel" role="status" aria-label="Loading calendar">' + SR
+            + '<div class="sk-bk-top">' + bar('34%', 'sk-bk-name') + bar('26%', 'sk-h') + '</div>'
+            + '<div class="sk-bk-chips">' + chips + '</div>'
+            + '<div class="sk-bk-head"><i class="sk-b sk-bk-nav"></i>' + bar('38%', 'sk-h') + '<i class="sk-b sk-bk-nav"></i></div>'
+            + '<div class="sk-bk-cal">' + wk + days + '</div><div class="sk-bk-key">' + key + '</div>'
+            + '<div class="sk-bk-cta">' + bar('100%', 'sk-bk-btn') + bar('64%', 'sk-bk-ln') + '</div></div>';
+    }
     /* the carousel dots under the slide */
     function dots() {
         return many(5, function () { return '<i class="sk-b sk-dot" aria-hidden="true"></i>'; });
@@ -167,7 +196,7 @@
         ['#stf', function () { return table(4, 3); }],
         ['#rp', function () { return table(5, 6); }],
         // customer
-        ['#cs', function () { return many(3, card); }],
+        ['#cs', function () { return many(4, roomTab); }],            // the four room tabs of Book a studio
         ['#eq', function () { return many(6, card); }],
         ['#mybk', function () { return many(3, panel); }],
         ['#myrent', function () { return many(3, panel); }],
@@ -219,6 +248,26 @@
                 mo.disconnect();
             }
         }).observe(eqBox, { childList: true });
+    }
+
+    /* ---- Book a studio: the left column and the booking panel show placeholders until the studios are drawn ---- */
+    var bkLay = document.querySelector('#c-book .bk-layout'), bkTabs = document.getElementById('cs');
+    function releaseBook() {
+        if (!bkLay)
+            return;
+        bkLay.classList.remove('bk-sk');
+        Array.prototype.forEach.call(bkLay.querySelectorAll('.sk-bk'), function (el) { el.remove(); });
+    }
+    if (bkLay && bkTabs && bkTabs.firstElementChild && bkTabs.firstElementChild.classList.contains('sk')) {
+        bkLay.classList.add('bk-sk');   // css/skeleton-extra.css hides the real (still empty) content while this is set
+        bkLay.querySelector('.bk-left').insertAdjacentHTML('afterbegin', bkLeft());
+        bkLay.querySelector('.bk-panel').insertAdjacentHTML('afterbegin', bkPanel());
+        new MutationObserver(function (_, mo) {
+            if (bkTabs.firstElementChild && !bkTabs.querySelector('.sk')) {   // the real tabs (or the failure message) replaced the placeholders
+                releaseBook();
+                mo.disconnect();
+            }
+        }).observe(bkTabs, { childList: true });
     }
 
     /* ---- Contact Us map: shimmer over the frame until the map iframe has loaded (js/home/contact.js removes it) ---- */
@@ -289,6 +338,7 @@
                 el.innerHTML = '';
         });
         releaseSummary();
+        releaseBook();
         if (qs)
             qs.classList.remove('sk-field');
         pending().forEach(function (el) {
