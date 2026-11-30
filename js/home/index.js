@@ -9,7 +9,7 @@ import { initContact } from './contact.js';
 import { initInfo } from './info.js';
 import { initReviews } from './reviews.js';
 import { initCarousel } from './carousel.js';
-import { renderEquipment, renderStudioOptions } from './render.js';
+import { renderEquipment, renderStudioOptions, renderStudios } from './render.js';
 import { initBackToTop } from '../shared/backToTop.js';
 import { dataReady } from '../shared/catalog.js';
 
@@ -21,6 +21,7 @@ export function initHome() {
 
     dataReady.then(() => {
         renderStudioOptions();
+        renderStudios();
         renderEquipment();
         initCarousel();
         initAvailability();

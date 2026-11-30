@@ -2504,3 +2504,110 @@ button.rs-hr.on:active {
         grid-column: auto;
     }
 }
+
+
+/* "Our rooms": heading above the gallery, and the room's tag, name, description and facts on the main photo */
+.rs-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    min-width: 0;
+}
+
+.rs-head h2 {
+    font-size: 28px;
+    line-height: 1.1;
+    margin: 0;
+}
+
+.rs-head .sub {
+    margin: 0;
+}
+
+.rs-top {
+    align-items: center;
+}
+
+.rs-arrows {
+    margin-top: 0;
+}
+
+.rs-ph.main .rs-cap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    display: block;
+    padding: 96px 32px 28px;
+    color: #fff;
+    pointer-events: none;
+    /* the dark fade is on the text block itself: the shade on .rs-ph.main::after sits behind the photo, so it never showed */
+    background: linear-gradient(to top, #0b0b0df2 0%, #0b0b0dd9 45%, #0b0b0d80 75%, transparent 100%);
+}
+
+.rs-cap > span {
+    display: block;
+}
+
+.rs-cap .rs-tag {
+    display: inline-block;
+    padding: 5px 12px;
+    margin-bottom: 12px;
+    border-radius: 99px;
+    background: #ffffff1f;
+    border: 1px solid #ffffff2e;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    font: 600 12px/1 'Instrument Sans', system-ui, sans-serif;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.rs-cap .rs-name {
+    font: 700 clamp(28px, 4.4vw, 46px)/1.05 'Bricolage Grotesque', Georgia, serif;
+    margin-bottom: 6px;
+    text-shadow: 0 2px 18px #0009;
+}
+
+.rs-cap .rs-desc {
+    max-width: 46ch;
+    color: #fff;
+    font-size: 15.5px;
+    text-shadow: 0 1px 8px #000c;
+}
+
+.rs-cap .rs-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-top: 10px;
+    color: #ffffffe6;
+    font-size: 13.5px;
+    text-shadow: 0 1px 8px #000c;
+}
+
+@media (max-width: 640px) {
+    .rs-head h2 {
+        font-size: 24px;
+    }
+
+    .rs-head .sub {
+        font-size: 14px;
+    }
+
+    .rs-ph.main .rs-cap {
+        padding: 64px 18px 16px;
+    }
+
+    .rs-cap .rs-tag {
+        margin-bottom: 8px;
+        padding: 4px 10px;
+        font-size: 11px;
+    }
+
+    .rs-cap .rs-facts {
+        display: none;
+    }
+}
