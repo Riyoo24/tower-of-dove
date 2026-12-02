@@ -97,7 +97,7 @@ function calLayout(W, H) {
     let labels = '';
     const mode = range <= 7 ? 'strip' : range <= 30 ? 'rows' : 'cols';
     if (mode === 'strip') {
-        const T = 20, w = W / n - gap, h = Math.min(96, H - T - 4);
+        const T = 20, w = W / n - gap, h = Math.min(56, H - T - 4);   // full width, short cells: tall slabs looked off
         days.forEach((d, i) => {
             out.push({ x: i * (w + gap), y: T, w, h });
             const dt = new Date(d + 'T00:00');
@@ -171,7 +171,8 @@ function drawXY(g) {
     const avgEl = `<line class="tc-avg" x1="${PAD.l}" x2="${W - PAD.r}" y1="${y(avg)}" y2="${y(avg)}"/>
         <text class="tc-ax tc-avgl" x="${PAD.l + 2}" y="${y(avg) - 5}">avg ${avg.toFixed(1)}</text>`;
     if (bars) {
-        const base = y(0), bw = Math.max(2, Math.min(slot * .72, 110)),   // wide bars, narrow gaps: a week of small numbers should not look empty
+        const gap = Math.max(2, Math.min(slot * .14, 12)),   // fixed small gap between bars, so a wide chart (7D on a big screen) is not mostly empty space
+             base = y(0), bw = Math.max(2, Math.min(slot - gap, 200)),   // wide bars, narrow gaps: a week of small numbers should not look empty
              dl = Math.round(Math.min(18, 450 / n));
         const rects = vals.map((v, i) => {
             const h = Math.max(v ? 3 : 2, base - y(v));   // an empty day keeps a thin stub, so it reads as zero and not as missing
@@ -192,7 +193,9 @@ function drawXY(g) {
 }
 
 function draw() {
-    const el = $('#bars'), W = el.clientWidth, H = el.clientHeight, n = vals.length;
+    const el = $('#bars');
+    el.style.height = type === 'cal' && range <= 7 ? '92px' : '';   // the 7D calendar strip is short: shrink the plot so no empty band sits under it
+    const W = el.clientWidth, H = el.clientHeight, n = vals.length;
     if (!W || !H || n < 2)
         return;   // the tab is hidden (width 0): the ResizeObserver draws it when it opens
     el.innerHTML = (type === 'cal' ? drawCal(W, H) : drawXY(geo())) + '<div class="tc-chip" id="tc-chip"></div>';
@@ -239,7 +242,7 @@ function place(i) {
             }
         }
         const chip = $('#tc-chip');
-        chip.textContent = longDay(days[i]);
+        chip.textContent = `${longDay(days[i])} \u00B7 ${v} ${v === 1 ? noun() : noun() + 's'}`;   // the count shows in the hover chip too, not only in the big number
         const w = chip.offsetWidth / 2;
         chip.style.left = Math.min(Math.max(px, w + 2), W - w - 2) + 'px';
     }
