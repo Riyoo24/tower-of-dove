@@ -49,10 +49,10 @@ export function renderStudios() {
     $('#ast').innerHTML = STU.map((s, i) => {
         const photos = photosOf(s.studio_id), gear = specsOf('', s.room_specs).items.length;
         const id = esc(s.studio_id), nm = esc(s.name);
-        return `<div class="card">${photoBox(photos[0]?.url || s.image, s.name, i)}<div class="row"><h3>${nm}</h3>${badge(s.status)}</div><p class="mut" style="white-space:pre-line">${esc(s.description || '')}</p>
+        return `<div class="card sx-card" data-sid="${id}">${photoBox(photos[0]?.url || s.image, s.name, i)}<div class="row"><h3>${nm}</h3>${badge(s.status)}</div><p class="mut" style="white-space:pre-line">${esc(s.description || '')}</p>
       <div class="mut sx-meta"><span>${sizeLine(s.capacity, s.room_size_sqm)}</span><span>${pl(gear, 'gear item')} · ${pl(photos.length, 'photo')}</span></div>
       <div class="sx-foot">
-        <div class="sx-top"><b>${money(s.hourly_rate)}/hr</b><span class="sx-seg" role="group" aria-label="Change order"><button type="button" data-act="st-up" data-id="${id}" aria-label="Move ${nm} up"${i ? '' : ' disabled'}>↑</button><button type="button" data-act="st-dn" data-id="${id}" aria-label="Move ${nm} down"${i < STU.length - 1 ? '' : ' disabled'}>↓</button></span></div>
+        <div class="sx-top"><b>${money(s.hourly_rate)}/hr</b><span class="sx-seg"><button type="button" class="sx-grip" data-grip data-id="${id}" aria-label="Reorder ${nm}: drag, or use the arrow keys" title="Drag to reorder">⋮⋮ <span>Drag</span></button></span></div>
         <div class="sx-act"><button type="button" class="btn" data-act="st-edit" data-id="${id}">Edit</button>${btn('st-tog', s.studio_id, s.status === 'Available' ? 'Disable' : 'Enable', 1).replace('btn sm', 'btn')}<button type="button" class="btn line sx-dng" data-act="st-del" data-id="${id}">Delete</button></div>
       </div></div>`;
     }).join('');
@@ -71,23 +71,145 @@ ACT['st-tog'] = async id => {
         afterStudio(`${s.name} updated.`);
 };
 
-/* the arrows: swap two neighbours and save the whole order as 1, 2, 3... (only rows that changed are written) */
-const move = async (id, dir) => {
-    const list = [...STU], i = list.findIndex(x => x.studio_id === +id), j = i + dir;
-    if (i < 0 || j < 0 || j >= list.length)
-        return;
-    [list[i], list[j]] = [list[j], list[i]];
+/* Reordering: drag a card by its handle (mouse, touch or pen), or focus the handle and press the arrow keys.
+   The whole order is saved as 1, 2, 3... (only rows that changed are written). */
+const saveOrder = async ids => {
+    const list = ids.map(i => STU.find(x => x.studio_id === +i)).filter(Boolean);
+    if (list.length !== STU.length)
+        return renderStudios();
     const changes = list.map((x, k) => [x, k + 1]).filter(([x, v]) => x.sort_order !== v);
+    if (!changes.length)
+        return;
     const res = await Promise.all(changes.map(([x, v]) => sb.from('studio').update({ sort_order: v }).eq('studio_id', x.studio_id)));
     const bad = res.find(r => r.error);
-    if (bad)
+    if (bad) {
+        renderStudios();   // put the cards back in the saved order
         return toast(bad.error.message);
-    afterStudio('Order saved. Customers see it in this order.');
+    }
+    await afterStudio('Order saved. Customers see it in this order.');
 };
 
-ACT['st-up'] = id => move(id, -1);
+/* Drag-to-reorder for a list of siblings inside `root` (used for the studio cards and for the photos in the edit window).
+   `grip` is the selector that starts a drag (mouse, touch or pen); arrow keys on a [data-grip] button move the item one place.
+   The grabbed item is lifted off the page and follows the pointer, and its old spot becomes a dashed slot that moves through
+   the other items, so the final order shows before you let go. `onDrop(items)` gets the items in their new order (only when it
+   changed); Esc mid-drag puts everything back. */
+function sortable(root, { item, grip, onDrop }) {
+    const SEL = `${item}:not(.sx-ghost)`;
+    const list = () => [...root.querySelectorAll(SEL)];
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    let drag = null;   // { el, ghost, dx, dy, ox, oy, pid, start, lock, scroller }
 
-ACT['st-dn'] = id => move(id, 1);
+    /* run fn (which reorders the items) and slide the other items from where they were to where they are now */
+    const flip = fn => {
+        const els = list(), from = new Map(els.map(c => [c, c.getBoundingClientRect()]));
+        fn();
+        if (calm.matches)
+            return;
+        els.forEach(c => {
+            if (c === drag?.el)
+                return;
+            const a = from.get(c), b = c.getBoundingClientRect(), x = a.left - b.left, y = a.top - b.top;
+            if (!x && !y)
+                return;
+            c.style.transition = 'none';
+            c.style.transform = `translate(${x}px,${y}px)`;
+            c.getBoundingClientRect();
+            c.style.transition = 'transform .2s cubic-bezier(.23,1,.32,1)';
+            c.style.transform = '';
+        });
+    };
+
+    const scrollerOf = el => {   // the nearest box that scrolls (the edit window scrolls inside itself), else the page
+        for (let n = el.parentElement; n; n = n.parentElement)
+            if (/(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight)
+                return n;
+        return null;
+    };
+
+    const moveGhost = e => {
+        drag.ghost.style.left = e.clientX - drag.dx - drag.ox + 'px';
+        drag.ghost.style.top = e.clientY - drag.dy - drag.oy + 'px';
+    };
+
+    const onEsc = e => { if (e.key === 'Escape') end(true); };
+
+    function end(cancel) {
+        if (!drag)
+            return;
+        const { el, ghost, start, pid } = drag;
+        drag = null;
+        document.removeEventListener('keydown', onEsc);
+        if (root.hasPointerCapture(pid))
+            root.releasePointerCapture(pid);
+        ghost.remove();
+        el.classList.remove('sx-slot');
+        root.classList.remove('sx-dragging');
+        if (cancel)
+            start.forEach(c => root.append(c));   // back to where they were
+        else if (list().some((c, i) => c !== start[i]))
+            onDrop(list());
+    }
+
+    root.addEventListener('pointerdown', e => {
+        const g = e.target.closest(grip);
+        if (!g || drag || !root.contains(g) || (e.pointerType === 'mouse' && e.button !== 0))
+            return;
+        const el = g.closest(item);
+        if (!el)
+            return;
+        e.preventDefault();
+        const r = el.getBoundingClientRect(), ghost = el.cloneNode(true);
+        ghost.removeAttribute('data-sid');
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.style.cssText = `position:fixed;margin:0;width:${r.width}px;height:${r.height}px;left:${r.left}px;top:${r.top}px`;
+        root.append(ghost);
+        const g0 = ghost.getBoundingClientRect();   // a window that is itself transformed shifts "fixed": measure and correct
+        ghost.classList.add('sx-ghost');
+        el.classList.add('sx-slot');
+        root.classList.add('sx-dragging');
+        drag = { el, ghost, dx: e.clientX - r.left, dy: e.clientY - r.top, ox: g0.left - r.left, oy: g0.top - r.top, pid: e.pointerId, start: list(), lock: 0, scroller: scrollerOf(root) };
+        root.setPointerCapture(e.pointerId);   // on the list, not the handle: the item moves in the DOM while dragging
+        document.addEventListener('keydown', onEsc);
+    });
+
+    root.addEventListener('pointermove', e => {
+        if (!drag || e.pointerId !== drag.pid)
+            return;
+        moveGhost(e);
+        const top = drag.scroller ? drag.scroller.getBoundingClientRect().top : 0, bottom = drag.scroller ? drag.scroller.getBoundingClientRect().bottom : innerHeight;
+        const step = e.clientY < top + 60 ? -14 : e.clientY > bottom - 60 ? 14 : 0;
+        if (step)
+            (drag.scroller || window).scrollBy(0, step);
+        if (performance.now() < drag.lock)   // let the items finish sliding before the next swap
+            return;
+        const over = document.elementFromPoint(e.clientX, e.clientY)?.closest(SEL);
+        if (!over || over === drag.el || !root.contains(over))
+            return;
+        const after = !(drag.el.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_PRECEDING);   // over a later item: take its place after it
+        flip(() => root.insertBefore(drag.el, after ? over.nextSibling : over));
+        drag.lock = performance.now() + 220;
+    });
+
+    root.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.pid) end(false); });
+    root.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.pid) end(true); });
+
+    /* keyboard: arrow keys on the handle move the item one place (Up/Left earlier, Down/Right later) */
+    root.addEventListener('keydown', async e => {
+        const g = e.target.closest('[data-grip]'), dir = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+        if (!g || !dir || drag)
+            return;
+        e.preventDefault();
+        const els = list(), i = els.indexOf(g.closest(item)), j = i + dir;
+        if (i < 0 || j < 0 || j >= els.length)
+            return;
+        [els[i], els[j]] = [els[j], els[i]];
+        await onDrop(els);
+        list()[j]?.querySelector('[data-grip]')?.focus();
+    });
+}
+
+sortable($('#ast'), { item: '.sx-card', grip: '[data-grip]', onDrop: els => saveOrder(els.map(c => c.dataset.sid)) });
 
 ACT['st-del'] = async id => {
     const s = STU.find(x => x.studio_id === +id), n = BK.filter(b => b.studio_id === s.studio_id).length;
@@ -164,13 +286,16 @@ ACT['st-edit'] = id => {
     };
 
     const photos = () => {
-        const last = E.items.length - 1;
-        $('#se-ph').innerHTML = E.items.map((it, k) => `<div class="sx-pi"><div class="ph has"><img src="${esc(it.url)}" alt="Photo ${k + 1}" width="120" height="84" decoding="async">${k ? '' : '<span class="tag">Main</span>'}</div>
-      <span class="sx-pt">${k ? `<button type="button" data-pa="main" data-k="${k}">Make main</button>` : ''}<button type="button" data-pa="left" data-k="${k}" aria-label="Move photo ${k + 1} earlier"${k ? '' : ' disabled'}>‹</button><button type="button" data-pa="right" data-k="${k}" aria-label="Move photo ${k + 1} later"${k < last ? '' : ' disabled'}>›</button><button type="button" data-pa="rm" data-k="${k}" aria-label="Remove photo ${k + 1}">Remove</button></span></div>`).join('')
+        $('#se-ph').innerHTML = E.items.map((it, k) => `<div class="sx-pi" data-k="${k}"><div class="ph has"><img src="${esc(it.url)}" alt="Photo ${k + 1}" width="120" height="84" decoding="async" draggable="false">${k ? '' : '<span class="tag">Main</span>'}</div>
+      <span class="sx-pt"><button type="button" class="sx-pgrip" data-grip aria-label="Reorder photo ${k + 1}: drag, or use the arrow keys" title="Drag to reorder">⋮⋮ <span>Drag</span></button><button type="button" data-pa="rm" data-k="${k}" aria-label="Remove photo ${k + 1}">Remove</button></span></div>`).join('')
             || '<p class="mut sx-m" style="grid-column:1/-1">No photos yet. Customers see a coloured tile until you add one.</p>';
         pv();
     };
     photos();
+    sortable($('#se-ph'), { item: '.sx-pi', grip: '[data-grip], .ph', onDrop: els => {   // the photo itself works as a handle too
+        E.items = els.map(el => E.items[+el.dataset.k]);
+        photos();
+    } });
 
     $('#se-f').addEventListener('input', pv);
     $('#se-f').addEventListener('click', e => {
@@ -178,13 +303,7 @@ ACT['st-edit'] = id => {
         if (!b)
             return;
         const k = +b.dataset.k, a = b.dataset.pa, it = E.items;
-        if (a === 'main')
-            it.unshift(it.splice(k, 1)[0]);
-        else if (a === 'left' && k > 0)
-            [it[k - 1], it[k]] = [it[k], it[k - 1]];
-        else if (a === 'right' && k < it.length - 1)
-            [it[k + 1], it[k]] = [it[k], it[k + 1]];
-        else if (a === 'rm') {
+        if (a === 'rm') {
             const [gone] = it.splice(k, 1);
             if (gone.id)
                 E.removed.push(gone.id);

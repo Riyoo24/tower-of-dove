@@ -3051,6 +3051,79 @@ body[data-role="admin"] #mb-user:active .tn-av {
     outline-offset: -2px;
 }
 
+/* Studio order: drag a card by its handle. The handle starts the drag, so the rest of the card still behaves normally. */
+.sx-seg .sx-grip {
+    width: auto;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    letter-spacing: -2px;
+    font-weight: 700;
+    cursor: grab;
+    touch-action: none;   /* a finger on the handle drags instead of scrolling */
+    user-select: none;
+}
+
+.sx-grip span {
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
+.sx-dragging,
+.sx-dragging * {
+    cursor: grabbing !important;
+    user-select: none;
+}
+
+/* the lifted item follows the pointer; its old spot is a dashed slot that shows where it will land (studio cards and edit-window photos) */
+.sx-ghost {
+    position: fixed;
+    margin: 0;
+    z-index: 1000;
+    pointer-events: none;
+    transform: scale(1.03) rotate(1.2deg);
+    filter: drop-shadow(0 14px 22px #000a);
+    opacity: .96;
+}
+
+.sx-card.sx-ghost {
+    border-color: var(--sel);
+}
+
+.sx-slot {
+    border: 2px dashed var(--sel);
+    border-radius: 12px;
+    background: transparent;
+    box-shadow: none;
+}
+
+.sx-slot > * {
+    visibility: hidden;
+}
+
+.sx-pi .ph {
+    cursor: grab;
+    touch-action: none;
+}
+
+.sx-pt .sx-pgrip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    letter-spacing: -2px;
+    font-weight: 700;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.sx-pgrip span {
+    letter-spacing: 0;
+    font-weight: 600;
+}
+
 /* Edit, Disable / Enable and Delete: three equal buttons, always on one row */
 .sx-act {
     display: grid;

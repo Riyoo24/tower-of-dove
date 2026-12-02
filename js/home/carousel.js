@@ -27,7 +27,7 @@ function gallery(s, cap) {
     const cell = (k, main) => `<button type="button" class="rs-ph pic${main ? ' main' : ''}" data-photo="${k}" aria-label="Open photo ${k + 1} of ${n}"><img src="${esc(ph[k])}" alt="${esc(s.name)}, photo ${k + 1}" width="${main ? 800 : 400}" height="${main ? 520 : 250}" ${k ? 'fetchpriority="low"' : 'fetchpriority="high"'} decoding="async">${main ? cap : ''}</button>`;
     const cells = ph.slice(0, 4).map((_, k) => cell(k, k === 0));
     if (n > 4)
-        cells.push(`<button type="button" class="rs-ph more" data-photo="0">View all ${n} photos</button>`);
+        cells.push(`<button type="button" class="rs-ph more" data-photo="0"><img src="${esc(ph[4])}" alt="" width="400" height="250" loading="lazy" decoding="async" aria-hidden="true"><span class="rs-more-label">View all ${n} photos</span></button>`);   // first photo not shown in the grid, blurred, as the backdrop
     return `<div class="rs-gal n${Math.min(n, 5)}">${cells.join('')}</div>`;
 }
 

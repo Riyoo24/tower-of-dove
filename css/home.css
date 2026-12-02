@@ -2418,6 +2418,42 @@ button.rs-hr.on:active {
     animation: rs-shimmer 1.3s linear infinite;
 }
 
+/* "Our rooms": the "View all N photos" tile uses the first hidden photo, blurred and dimmed, instead of a flat red fill (carousel.js adds the img + label) */
+.rs-ph.more::before {
+    display: none;
+}
+
+.rs-ph.more img {
+    inset: -12%;
+    width: 124%;
+    height: 124%;
+    filter: blur(14px) brightness(.55) saturate(1.1);
+    z-index: -2;
+    transition: filter .3s ease, transform .5s cubic-bezier(.23, 1, .32, 1);
+}
+
+.rs-ph.more::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, #0b0b0d66, #0b0b0d99);
+    z-index: -1;
+}
+
+.rs-ph.more:hover {
+    filter: none;
+}
+
+.rs-ph.more:hover img {
+    filter: blur(10px) brightness(.7) saturate(1.1);
+    transform: scale(1.04);
+}
+
+.rs-more-label {
+    position: relative;
+    text-shadow: 0 1px 8px #000a;
+}
+
 @keyframes rs-shimmer {
     from { background-position: 120% 0; }
     to { background-position: -120% 0; }
