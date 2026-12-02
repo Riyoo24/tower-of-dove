@@ -3,8 +3,8 @@
    ---------------------------------------------------------------------
    Called by renderOverview() (admin/overview.js). Draws bookings per day (cancelled and rejected ones are left out)
    into #bars, in one of three styles the admin picks with the small icon switch (the choice is kept in this browser):
-   - Bars: one bar per day, today's bar picked at rest. Best for the small whole numbers a studio has per day. (default)
-   - Line: the smooth line + area, like a stock quote.
+   - Bars: one bar per day, today's bar picked at rest. Best for the small whole numbers a studio has per day.
+   - Line: the smooth line + area, like a stock quote. (default)
    - Grid: a calendar of coloured cells, darker = busier. Shows which weekdays are busy; best for 30D and 3M.
    All three share the data, the big number, the date chip, the pointer / keyboard handling and the summary row. Features:
    - a big number and a up/down change against the day before, like a stock quote,
@@ -32,9 +32,9 @@ const TYPE_KEY = 'tod-tc-type';
 const readType = () => {
     try {
         const t = localStorage.getItem(TYPE_KEY);
-        return TYPES.includes(t) ? t : 'bars';
+        return TYPES.includes(t) ? t : 'line';
     } catch (e) {
-        return 'bars';   // storage blocked: use the default
+        return 'line';   // storage blocked: use the default
     }
 };
 
