@@ -322,8 +322,8 @@ body[data-role="admin"] .pubside:not(.collapsed) .lbl {
     line-height: 1.1;
 }
 
-/* ---- Bookings chart, stock style (js/admin/trendChart.js) ----
-   --tc is the line colour: always the brand red. */
+/* ---- Bookings chart: bars, line or calendar grid (js/admin/trendChart.js) ----
+   --tc is the chart colour: always the brand red. */
 .tc {
     --tc: var(--brand-hi);
 }
@@ -562,6 +562,97 @@ body[data-role="admin"] .pubside:not(.collapsed) .lbl {
     font-size: 14px;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
+}
+
+/* chart style switch: icon-only buttons */
+.tc-types button {
+    display: grid;
+    place-items: center;
+    min-width: 30px;
+    padding: 2px 6px;
+}
+
+/* Bars style */
+.tc-bar {
+    fill: var(--tc);
+    opacity: .5;
+    transition: opacity .12s ease;
+}
+
+.tc-bar.z {
+    opacity: .3;
+}
+
+.tc-bar.on {
+    opacity: 1;
+}
+
+.tc-bar.pin {
+    stroke: var(--ink);
+    stroke-width: 1.5;
+}
+
+/* Grid style */
+.tc-cn {
+    fill: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.tc-cn.big {
+    font-size: 24px;
+}
+
+.tc-cn.z {
+    fill: var(--mut);
+    font-weight: 400;
+}
+
+.tc-dn {
+    fill: var(--mut);
+    font-size: 10px;
+    pointer-events: none;
+}
+
+.tc-sel {
+    fill: none;
+    stroke: var(--mut);
+    stroke-width: 1.5;
+    pointer-events: none;
+}
+
+.tc-sel.pin {
+    stroke: var(--ink);
+    stroke-width: 2.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+    /* bars rise from the baseline and cells fade in, one after another; --tc-delay / --tc-dur come from the Overview intro (overview-motion.css) when it plays */
+    .tc-bars.draw .tc-bar {
+        transform-box: fill-box;
+        transform-origin: 50% 100%;
+        animation: tcRise var(--tc-dur, .4s) var(--ease, ease-out) calc(var(--tc-delay, 0ms) + var(--dl, 0ms)) backwards;
+    }
+
+    .tc-cells.draw .tc-cell,
+    .tc-cells.draw .tc-cn,
+    .tc-cells.draw .tc-dn {
+        animation: tcCell .3s ease calc(var(--tc-delay, 0ms) + var(--dl, 0ms)) backwards;
+    }
+}
+
+@keyframes tcRise {
+    from {
+        transform: scaleY(0);
+    }
+}
+
+@keyframes tcCell {
+    from {
+        opacity: 0;
+    }
 }
 
 @keyframes tcDraw {
