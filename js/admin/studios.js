@@ -20,6 +20,7 @@ import {
     uploadPublic
 } from './helpers.js';
 import { sb } from '../config/supabaseClient.js';
+import { openImageViewer } from '../shared/imageViewer.js';
 import { STUDIO_COLORS, loadCatalog } from '../shared/catalog.js';
 import { $, badge, esc, pl, specsOf, toast } from '../shared/utils.js';
 
@@ -286,7 +287,7 @@ ACT['st-edit'] = id => {
     };
 
     const photos = () => {
-        $('#se-ph').innerHTML = E.items.map((it, k) => `<div class="sx-pi" data-k="${k}"><div class="ph has"><img src="${esc(it.url)}" alt="Photo ${k + 1}" width="120" height="84" decoding="async" draggable="false">${k ? '' : '<span class="tag">Main</span>'}</div>
+        $('#se-ph').innerHTML = E.items.map((it, k) => `<div class="sx-pi" data-k="${k}"><div class="ph has"><img src="${esc(it.url)}" alt="Photo ${k + 1}" width="120" height="84" decoding="async" draggable="false">${k ? '' : '<span class="tag">Main</span>'}</div><button type="button" class="sx-eye" data-pa="view" data-k="${k}" aria-label="View photo ${k + 1} larger" title="View"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <span class="sx-pt"><button type="button" class="sx-pgrip" data-grip aria-label="Reorder photo ${k + 1}: drag, or use the arrow keys" title="Drag to reorder">⋮⋮ <span>Drag</span></button><button type="button" data-pa="rm" data-k="${k}" aria-label="Remove photo ${k + 1}">Remove</button></span></div>`).join('')
             || '<p class="mut sx-m" style="grid-column:1/-1">No photos yet. Customers see a coloured tile until you add one.</p>';
         pv();
@@ -303,6 +304,8 @@ ACT['st-edit'] = id => {
         if (!b)
             return;
         const k = +b.dataset.k, a = b.dataset.pa, it = E.items;
+        if (a === 'view')   // larger view with previous / next arrows over all of the room's photos
+            return openImageViewer({ url: it[k].url, title: `${s.name} photos`, gallery: it.map(x => x.url), index: k });
         if (a === 'rm') {
             const [gone] = it.splice(k, 1);
             if (gone.id)

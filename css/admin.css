@@ -3181,6 +3181,37 @@ body[data-role="admin"] #mb-user:active .tn-av {
     position: relative;
 }
 
+.sx-pi {
+    position: relative;
+}
+
+/* eye button on the photo: opens the larger view */
+.sx-eye {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #000a;
+    color: #fff;
+    cursor: pointer;
+}
+
+.sx-eye:hover {
+    background: #000d;
+}
+
+.sx-eye:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+}
+
 .sx-pi .tag {
     position: absolute;
     top: 6px;

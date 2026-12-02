@@ -14,16 +14,16 @@ import { $, TODAY, badge, dayOffset, esc, pad, pl, shortDate, sum } from '../sha
 
 /* ============================ 11. REPORTS ============================ */
 
-let rp = 'Month', rt = 'Booking', cFrom = dayOffset(-30), cTo = TODAY, hc = null, cur = null, cmp = null;
+let rp = 'Month', rt = 'Analytics', cFrom = dayOffset(-30), cTo = TODAY, hc = null, cur = null, cmp = null;
 
-const RT = {
+const RT = {   // the order here is the order of the report buttons; the first one opens by default
+    Analytics: 'Revenue trend, busy times, studio utilisation, repeat customers and equipment usage. Days that have not happened yet are left out.',
     Booking: 'Total bookings, how many are confirmed, pending, completed or cancelled, and bookings per studio.',
     Sales: 'Verified payments for studio bookings and equipment, split by studio and by equipment. Damage fees are a separate line: they count only once they are Paid and are not part of the revenue above.',
     Rental: 'How often each item was rented and the income it earned (estimated from rental lines).',
     Customer: 'Customers who spent in this period and how much. Use View history for the details.',
     Inventory: 'Current stock for each item: available, in use and low stock. This is a snapshot, so the period filter does not apply.',
-    Returns: 'Rentals returned on time or late, and equipment that is overdue right now.',
-    Analytics: 'Revenue trend, busy times, studio utilisation, repeat customers and equipment usage. Days that have not happened yet are left out.'
+    Returns: 'Rentals returned on time or late, and equipment that is overdue right now.'
 };
 
 function rangeOf() {
