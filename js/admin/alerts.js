@@ -1,5 +1,5 @@
 /* =====================================================================
-   admin/alerts.js - the floating "Needs attention" card, on every dashboard page
+   admin/alerts.js - the floating "Notifications" card, on every dashboard page
    One card, fixed at the top right. Collapsed it is a bell tile with a count badge (the badge colour and the tile border follow
    the most urgent tier, and the tile pulses softly while something needs action now). Hover or keyboard focus widens it;
    a click or tap opens the panel, which lists every open item in four tiers: Act now, Coming up, Waiting for review, Can wait.
@@ -90,13 +90,13 @@ function ensure() {
     dock.innerHTML = `<div class="na-card" id="na-card" data-top="0">
         <button type="button" class="na-trig" id="na-trig" aria-expanded="false" aria-controls="na-panel">
           <span class="na-ico">${BELL}<span class="na-n" id="na-count">0</span></span>
-          <span class="na-t"><b>Needs attention</b><span id="na-trig-sub"></span></span>
+          <span class="na-t"><b>Notifications</b><span id="na-trig-sub"></span></span>
           ${CHEV}
         </button>
         <div class="na-peek" id="na-peek" role="group" aria-label="New alert" hidden></div>
       </div>
       <section class="na-panel card" id="na-panel" role="dialog" aria-labelledby="na-h" inert>
-        <header class="na-head"><div><h3 id="na-h">Needs attention</h3><p class="mut" id="na-sub"></p></div><button type="button" class="na-x" id="na-close" aria-label="Close" title="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+        <header class="na-head"><div><h3 id="na-h">Notifications</h3><p class="mut" id="na-sub"></p></div><button type="button" class="na-x" id="na-close" aria-label="Close" title="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
         <div class="na-body" id="na-body"></div>
         <footer class="na-foot" id="na-foot" hidden><span id="na-snzn"></span><button type="button" id="na-unsnooze">Bring back</button></footer>
       </section>
@@ -401,7 +401,7 @@ function render() {
     card.dataset.top = top;
     dock.querySelector('#na-count').textContent = total > 99 ? '99+' : total;
     dock.querySelector('#na-trig-sub').textContent = total ? (now1 ? `${now1} ${now1 === 1 ? 'needs' : 'need'} action now` : 'Nothing urgent') : 'All clear';
-    trig.setAttribute('aria-label', `Needs attention: ${total} ${total === 1 ? 'item' : 'items'}${now1 ? `, ${now1} to act on now` : ''}`);
+    trig.setAttribute('aria-label', `Notifications: ${total} ${total === 1 ? 'item' : 'items'}${now1 ? `, ${now1} to act on now` : ''}`);
     dock.querySelector('#na-sub').innerHTML = total ? `${total} ${total === 1 ? 'item' : 'items'}${now1 ? `, <b>${now1} to act on now</b>` : ''}` : 'Nothing waiting';
     dock.querySelector('#na-foot').hidden = !nSnz;
     dock.querySelector('#na-snzn').textContent = `${nSnz} snoozed`;

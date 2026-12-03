@@ -25,6 +25,7 @@ import { renderSessions } from './sessions.js';
 import { initProfileView } from './profile.js';
 import { renderStaff } from './settings.js';
 import { renderStudios } from './studios.js';
+import { renderToday } from './todayQueue.js';   // the floating "Today" dock (bottom right, every tab)
 import { dataReady } from '../shared/catalog.js';
 import { setActiveNav } from '../shared/layout.js';
 import { $, $$, esc, everyVisible } from '../shared/utils.js';
@@ -67,6 +68,7 @@ export function renderAll(poll) {
     if (!poll || location.hash === '#a-rep')
         renderReports();
     checkTimeAlerts();   // pop-ups for start times reached and sessions about to end (admin/alerts.js)
+    renderToday();   // the "Today" dock (admin/todayQueue.js)
 }
 
 /* Owner and staff both land on the Overview. */
@@ -102,6 +104,6 @@ window.addEventListener('hashchange', () => showTab(location.hash.slice(1)));
     document.documentElement.dataset.todReady = '1';   // tells the safety net in admin.html that the dashboard finished loading
     // all three pause while the tab is hidden and catch up once when it is shown again
     everyVisible(() => refresh(true), 30000);   // new bookings appear on their own
-    everyVisible(() => { renderSessions(); checkTimeAlerts(); if (location.hash === '#a-cal') renderCalendar(); }, 15000);   // remaining session time, the "ends in 5 minutes" notice and its pop-up
+    everyVisible(() => { renderSessions(); checkTimeAlerts(); renderToday(); if (location.hash === '#a-cal') renderCalendar(); }, 15000);   // remaining session time, the "ends in 5 minutes" notice and its pop-up
     everyVisible(updateNavBadges, 60000);       // rentals whose start / return time has come
 })();
