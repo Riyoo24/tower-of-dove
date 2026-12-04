@@ -1,0 +1,568 @@
+/* =====================================================================
+   customerRecords.css - Customer Records tab (owner only), js/admin/customerRecords.js
+   Loaded after audit.css. It reuses the site's tokens, the .sk-* skeleton, .empty and .sk-fail blocks, and the page / row
+   entrance animations already defined in motion.css. Everything that moves is inside prefers-reduced-motion: no-preference.
+   Everything is scoped under #a-custrec: nothing here changes any other tab.
+   ===================================================================== */
+
+#a-custrec {
+    --cr-row: 64px;                    /* every collapsed row has this height, so a page is always the same size */
+    --cr-box: clamp(380px, calc(100svh - 380px), 760px);   /* fits the screen below the filters, so the pager is always in view */
+}
+
+/* ---------- filter bar ---------- */
+#a-custrec .cr-bar {
+    margin-bottom: 16px;
+}
+
+#a-custrec .cr-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+    gap: 12px;
+    align-items: end;
+}
+
+#a-custrec .cr-fq {
+    grid-column: span 2;
+}
+
+#a-custrec .cr-f {
+    min-width: 0;
+}
+
+#a-custrec .cr-f label {
+    display: block;
+    margin: 0 0 4px;
+    font-size: 12px;
+    color: var(--mut);
+}
+
+#a-custrec .cr-f select,
+#a-custrec .cr-f input {
+    width: 100%;
+    max-width: none;
+}
+
+/* the date buttons made by shared/datepicker.js fill their column like the other fields */
+#a-custrec .cr-f .dp-trigger {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 40px;
+    min-width: 0;
+    padding: 0 10px;
+    text-align: left;
+}
+
+#a-custrec .cr-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
+/* ---------- summary strip (only when the search matches exactly one customer) ---------- */
+#a-custrec .cr-sum {
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--brand);
+    border-radius: var(--r, 10px);
+    background: var(--surface);
+}
+
+#a-custrec .cr-sum[hidden] {
+    display: none;
+}
+
+#a-custrec .cr-sum-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin-bottom: 10px;
+}
+
+#a-custrec .cr-sum-head b {
+    font-size: 16px;
+}
+
+#a-custrec .cr-sum-head .mut {
+    font-size: 12px;
+}
+
+#a-custrec .cr-sum-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px 18px;
+    margin: 0;
+}
+
+#a-custrec .cr-sum-grid dt {
+    font-size: 12px;
+    color: var(--mut);
+}
+
+#a-custrec .cr-sum-grid dd {
+    margin: 2px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--ink);
+}
+
+#a-custrec .cr-sum-grid dd.bad  { color: var(--bad); }
+#a-custrec .cr-sum-grid dd.warn { color: var(--warn); }
+
+/* ---------- table card ---------- */
+#a-custrec .cr-meta {
+    min-height: 20px;           /* reserved, so the line appearing does not push the table */
+    margin: 0 0 10px;
+    font-size: 13px;
+}
+
+/* the box never changes size: loading, rows, empty and error all live inside it */
+#a-custrec .cr-box {
+    position: relative;
+    height: var(--cr-box);
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--r, 10px);
+    background: var(--surface);
+}
+
+#a-custrec .cr-scroll {
+    height: 100%;
+    overflow: auto;
+    overscroll-behavior: auto;   /* like the other admin tables: at the end of the rows the wheel moves the page */
+    -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: stable;
+}
+
+#a-custrec .cr-tbl {
+    width: 100%;
+    min-width: 900px;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+#a-custrec .cr-tbl thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 38px;
+    padding: 0 12px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mut);
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+}
+
+#a-custrec .cr-tbl td {
+    padding: 0 12px;
+    vertical-align: middle;
+    white-space: normal;
+    border-bottom: 1px solid var(--dove);
+}
+
+#a-custrec .cr-r > td {
+    height: var(--cr-row);
+    overflow: hidden;
+}
+
+#a-custrec .cr-r:hover > td {
+    background: color-mix(in srgb, var(--dove) 55%, transparent);
+}
+
+#a-custrec .c-time { width: 118px; }
+#a-custrec .c-who  { width: 184px; }
+#a-custrec .c-act  { width: 168px; }
+#a-custrec .c-amt  { width: 120px; text-align: right; }
+#a-custrec .c-det  { width: 92px; text-align: right; }
+
+#a-custrec .c-time time {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+    font-size: 13px;
+}
+
+#a-custrec .c-time b {
+    font-weight: 600;
+    color: var(--ink);
+}
+
+#a-custrec .c-who {
+    line-height: 1.25;
+}
+
+#a-custrec .cr-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* account tag: Guest has no username, a registered customer shows @username */
+#a-custrec .cr-tag {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 2px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 18px;
+    vertical-align: middle;
+    color: var(--mut);
+    background: var(--dove);
+}
+
+#a-custrec .cr-tag.guest {
+    color: var(--warn);
+    background: var(--warn-bg);
+    font-weight: 600;
+}
+
+#a-custrec .cr-chip {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mut);
+    background: var(--dove);
+    vertical-align: middle;
+}
+
+/* the chip takes the colour of its category */
+#a-custrec [data-cat="Booking"] .cr-chip  { color: var(--info); background: var(--info-bg); }
+#a-custrec [data-cat="Arrival"] .cr-chip  { color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); }
+#a-custrec [data-cat="Add-ons"] .cr-chip  { color: var(--ink);  background: var(--btn); }
+#a-custrec [data-cat="Payments"] .cr-chip { color: var(--ok);   background: var(--ok-bg); }
+#a-custrec [data-cat="Problems"] .cr-chip { color: var(--bad);  background: var(--bad-bg); }
+
+#a-custrec .cr-clamp {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+#a-custrec .c-amt b {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Details row: facts on the left, Booking journey on the right (as in the prototype) ---------- */
+#a-custrec .cr-d > td {
+    padding: 0;
+    background: var(--field);
+}
+
+#a-custrec .cr-det-in {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(260px, 3fr);
+    gap: 16px 32px;
+    align-items: start;
+    padding: 16px 16px 18px;
+}
+
+#a-custrec .cr-facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px 16px;
+    margin: 0;
+}
+
+#a-custrec .cr-facts > div[hidden] {
+    display: none;
+}
+
+#a-custrec .cr-facts dt,
+#a-custrec .cr-jt {
+    margin: 0 0 3px;
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--mut);
+}
+
+#a-custrec .cr-facts dd {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Booking journey: the steps in the order they happened, a bold step and its time on one line ---------- */
+#a-custrec .cr-jmsg {
+    margin: 0;
+    font-size: 13px;
+}
+
+#a-custrec .cr-jlist {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#a-custrec .cr-j {
+    position: relative;
+    padding: 0 0 12px 18px;
+    font-size: 14px;
+    line-height: 1.3;
+}
+
+#a-custrec .cr-j:last-child {
+    padding-bottom: 0;
+}
+
+#a-custrec .cr-j b {
+    font-weight: 600;
+    color: var(--ink);
+}
+
+#a-custrec .cr-j time {
+    font-size: 13px;
+}
+
+/* the line that joins the dots */
+#a-custrec .cr-j::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 12px;
+    bottom: -2px;
+    width: 1px;
+    background: var(--line);
+}
+
+#a-custrec .cr-j:last-child::before {
+    display: none;
+}
+
+#a-custrec .cr-jdot {
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--mut);
+}
+
+/* the step of the row that was opened */
+#a-custrec .cr-j.cur .cr-jdot {
+    background: var(--bad);
+}
+
+/* ---------- loading, empty and error states live inside the same box ---------- */
+#a-custrec .cr-sk {
+    position: absolute;
+    inset: 0;
+    padding: 0 8px;
+}
+
+#a-custrec .cr-sk .sk-tr {
+    height: var(--cr-row);
+}
+
+#a-custrec .cr-sk .sk-th {
+    height: 38px;
+}
+
+#a-custrec .cr-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 16px;
+    text-align: center;
+}
+
+#a-custrec .cr-state .empty {
+    margin: 0;
+}
+
+#a-custrec .cr-state .sk-fail {
+    max-width: 460px;
+    justify-content: center;
+}
+
+/* ---------- pager: always present, so nothing moves when there is one page or many ---------- */
+#a-custrec .cr-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    margin-top: 12px;
+}
+
+#a-custrec .cr-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* ---------- phones: every row becomes a card ---------- */
+@media (max-width: 760px) {
+    #a-custrec {
+        --cr-box: auto;
+    }
+
+    #a-custrec .cr-fq {
+        grid-column: auto;
+    }
+
+    #a-custrec .cr-tools {
+        justify-content: stretch;
+    }
+
+    #a-custrec .cr-tools .btn {
+        flex: 1 1 auto;
+    }
+
+    #a-custrec .cr-sum-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* the box keeps a minimum height so a short last page or a filter does not make the page jump */
+    #a-custrec .cr-box {
+        height: auto;
+        min-height: 62svh;
+        overflow: visible;
+        border: 0;
+        background: none;
+    }
+
+    #a-custrec .cr-scroll {
+        height: auto;
+        overflow: visible;
+    }
+
+    #a-custrec .cr-sk {
+        position: relative;
+        min-height: 62svh;
+    }
+
+    #a-custrec .cr-sk .sk-tr {
+        height: 92px;
+    }
+
+    #a-custrec .cr-state {
+        min-height: 62svh;
+    }
+
+    #a-custrec .cr-tbl,
+    #a-custrec .cr-tbl tbody {
+        display: block;
+        min-width: 0;
+        width: 100%;
+    }
+
+    #a-custrec .cr-tbl thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    #a-custrec .cr-r {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 12px;
+        margin-bottom: 10px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: var(--r, 10px);
+        background: var(--surface);
+    }
+
+    #a-custrec .cr-r > td {
+        display: block;
+        height: auto;
+        padding: 0;
+        border: 0;
+        overflow: visible;
+    }
+
+    #a-custrec .cr-r:hover > td {
+        background: none;
+    }
+
+    #a-custrec .c-time { grid-column: 1; grid-row: 1; width: auto; }
+    #a-custrec .c-time time { flex-direction: row; gap: 8px; align-items: baseline; }
+    #a-custrec .c-act  { grid-column: 2; grid-row: 1; width: auto; text-align: right; }
+    #a-custrec .c-who  { grid-column: 1 / -1; grid-row: 2; width: auto; display: flex; gap: 8px; align-items: center; }
+    #a-custrec .c-who .cr-tag { margin: 0; }
+    #a-custrec .c-desc { grid-column: 1 / -1; grid-row: 3; }
+    #a-custrec .c-amt  { grid-column: 1; grid-row: 4; width: auto; align-self: center; text-align: left; }
+    #a-custrec .c-det  { grid-column: 2; grid-row: 4; width: auto; }
+
+    #a-custrec .cr-d {
+        display: block;
+        margin: -4px 0 10px;
+        border: 1px solid var(--line);
+        border-radius: var(--r, 10px);
+        background: var(--field);
+    }
+
+    #a-custrec .cr-d[hidden] {
+        display: none;
+    }
+
+    #a-custrec .cr-d > td {
+        display: block;
+    }
+
+    #a-custrec .cr-det-in {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #a-custrec .cr-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #a-custrec .cr-pager .btn {
+        min-width: 96px;
+    }
+}
+
+/* ---------- motion (consistent with the other tabs; off when the visitor asks for reduced motion) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+    #a-custrec.on .cr-bar {
+        animation: riseIn .4s var(--ease) backwards;
+    }
+
+    #a-custrec.on .cr-card {
+        animation: riseIn .4s .06s var(--ease) backwards;
+    }
+
+    #a-custrec .cr-d:not([hidden]) .cr-det-in {
+        animation: riseIn .25s var(--ease) backwards;
+    }
+}

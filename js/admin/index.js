@@ -7,6 +7,7 @@ import { checkTimeAlerts } from './alerts.js';
 import { renderAudit } from './audit.js';   // Audit Log tab, owner only (needs 98_audit_log.sql)
 import { renderBookings } from './bookings.js';
 import { renderCalendar } from './calendar.js';
+import { renderCustomerRecords } from './customerRecords.js';   // Customer Records tab, owner only (needs 106_customer_records.sql)
 import './noShow.js';   // Sessions tab: no-show countdown, Hold and Release now (needs 78_no_show_release.sql)
 import './checkIn.js';   // Check in: record when the customer arrived (needs 87_booking_check_in.sql)
 import './balance.js';   // Start session / Issue equipment: verify and collect the remaining balance first
@@ -89,6 +90,8 @@ function showTab(id) {
         renderCalendar();
     if (key === 'a-audit')
         renderAudit();
+    if (key === 'a-custrec')
+        renderCustomerRecords();
     scrollTo(0, 0);
 }
 

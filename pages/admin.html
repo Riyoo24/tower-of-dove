@@ -45,6 +45,7 @@
         <link rel="stylesheet" href="../css/motion.css">
         <link rel="stylesheet" href="../css/overview-motion.css">
         <link rel="stylesheet" href="../css/audit.css">
+        <link rel="stylesheet" href="../css/customerRecords.css">
         <link rel="stylesheet" href="../css/signal.css">
         <link rel="stylesheet" href="../css/mobile.css">
         <link rel="stylesheet" href="../css/theme.css">
@@ -407,6 +408,61 @@
                         <div class="tabs" id="rp-p"></div>
                         <div class="tabs" id="rp-t"></div>
                         <div id="rp"></div>
+                    </section>
+                    <section id="a-custrec" class="pg">
+                        <h1>Customer Records</h1>
+                        <p class="sub">Everything customers did: bookings, arrivals, add-ons, payments, extensions, reschedules, cancellations, no-shows and fees. Only the owner can see this. Records are kept for 24 months. Times are Manila time.</p>
+                        <div class="card cr-bar no-print">
+                            <div class="cr-filters">
+                                <div class="cr-f cr-fq">
+                                    <label for="cr-q">Customer, username, phone or reference</label>
+                                    <input id="cr-q" type="search" placeholder="e.g. Juan, juan.dela, 0917 or TOD-9F3A" maxlength="40" autocomplete="off" spellcheck="false">
+                                </div>
+                                <div class="cr-f">
+                                    <label for="cr-act">Event type</label>
+                                    <select id="cr-act"></select>
+                                </div>
+                                <div class="cr-f">
+                                    <label for="cr-acct">Account type</label>
+                                    <select id="cr-acct">
+                                        <option value="">All accounts</option>
+                                        <option value="Registered">Registered</option>
+                                        <option value="Guest">Guest</option>
+                                    </select>
+                                </div>
+                                <div class="cr-f">
+                                    <label for="cr-src">Source</label>
+                                    <select id="cr-src">
+                                        <option value="">Online and onsite</option>
+                                        <option value="Online">Online</option>
+                                        <option value="Onsite">Onsite</option>
+                                    </select>
+                                </div>
+                                <div class="cr-f">
+                                    <label for="cr-from">From</label>
+                                    <input id="cr-from" type="date">
+                                </div>
+                                <div class="cr-f">
+                                    <label for="cr-to">To</label>
+                                    <input id="cr-to" type="date">
+                                </div>
+                            </div>
+                            <div class="cr-tools">
+                                <button class="btn sm line" id="cr-clear" type="button">Clear filters</button>
+                                <button class="btn sm line" id="cr-refresh" type="button">Refresh</button>
+                                <button class="btn sm line" id="cr-csv" type="button" title="Download everything that matches the filters as a spreadsheet file">Download CSV</button>
+                            </div>
+                        </div>
+                        <div class="cr-sum" id="cr-sum" aria-live="polite" hidden></div>
+                        <div class="card cr-card">
+                            <p class="mut cr-meta" id="cr-meta" aria-live="polite">&nbsp;</p>
+                            <div class="cr-box" id="crb" aria-live="polite"></div>
+                            <div class="cr-pager no-print" id="cr-pager">
+                                <button class="btn sm line" id="cr-prev" type="button" disabled>Previous</button>
+                                <span class="mut" id="cr-page">Page 1</span>
+                                <button class="btn sm line" id="cr-next" type="button" disabled>Next</button>
+                            </div>
+                        </div>
                     </section>
                     <section id="a-audit" class="pg">
                         <h1>Audit Trail</h1>
