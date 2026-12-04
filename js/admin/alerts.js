@@ -39,6 +39,8 @@ const KINDS = {
 /* clock / state alerts. tier: 1 Act now, 2 Coming up, 3 Waiting for review, 4 Can wait */
 const TIMED = {
     bstart: { tier: 2, tab: 'a-sess', one: 'Booking time has come', many: n => `${n} bookings reached their start time`, sub: 'Start the session when the band arrives.', cta: 'View sessions' },
+    bunrev: { tier: 2, tab: 'a-book', one: 'Booking not approved yet', many: n => `${n} bookings not approved yet`, sub: 'Starts within 5 hours. Verify the payment and approve it, or reject it, so the band knows.', cta: 'View bookings' },
+    runrev: { tier: 2, tab: 'a-rent', one: 'Rental not approved yet', many: n => `${n} rentals not approved yet`, sub: 'Starts within 5 hours. Verify the payment and approve it, or reject it, so the customer knows.', cta: 'View rentals' },
     rstart: { tier: 2, tab: 'a-rent', one: 'Rental pick-up time has come', many: n => `${n} rentals reached their pick-up time`, sub: 'Issue the equipment to the customer.', cta: 'View rentals' },
     rreturn: { tier: 2, tab: 'a-rent', one: 'Equipment is due back', many: n => `${n} rentals are due back`, sub: 'Return time has come. Check the gear in when it arrives.', cta: 'View rentals' },
     rover: { tier: 1, tab: 'a-rent', one: 'Rental overdue', many: n => `${n} rentals are overdue`, sub: 'Past the return time. A late fee applies.', cta: 'View rentals' },
@@ -63,6 +65,13 @@ const TIERS = [
 ];
 const PILL = ['', 'b overdue', 'b pending', 'b confirmed', 'b', 'b confirmed'];
 const MIN = 60000;
+const REVIEW_WARN = 5 * 36e5;   // a booking or rental still waiting for staff this close to its start is flagged
+
+/* "in 3 h 20 min", "in 40 min", or "now" once the start time has come */
+const until = ms => {
+    const m = Math.round(ms / MIN);
+    return m <= 0 ? 'now' : m < 60 ? `in ${m} min` : `in ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+};
 const CHEV = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 const BELL = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2 2 0 004 0"/></svg>';
 
@@ -282,6 +291,30 @@ function collect(now, ctx) {
             put('send', `e:${b.booking_ref}:${b.end_at}`, `${who} (ends ${tOf(b.end_at)})`, end, { ref: b.booking_ref, hl: 'sess' });
         if (b.status === 'In Progress' && end <= now)
             put('sover', `o:${b.booking_ref}:${b.end_at}`, `${who} (ended ${tOf(b.end_at)})${balanceOf(b) > 0.005 ? `, balance due ${money(balanceOf(b))}` : ''}`, end, { chip: 'late', hint: TIMED.sover.sub, ref: b.booking_ref, hl: 'sess' });   // a session with a balance does not complete by itself (file 86)
+    });
+
+    // nobody has approved or rejected it yet, and it starts within 5 hours (or its start time has already come)
+    BK.forEach(b => {
+        const start = new Date(b.start_at).getTime(), end = new Date(b.end_at).getTime();
+        if (b.status === 'Pending' && start - now <= REVIEW_WARN && end > now)
+            put('bunrev', `bp:${b.booking_ref}:${b.start_at}`, `${b.studio_name}, ${b.customer_name} (${dOf(b.start_at)}, ${tOf(b.start_at)}, starts ${until(start - now)})`, start,
+                { tier: start <= now ? 1 : 2, ref: b.booking_ref, hl: 'booking', ...(start <= now ? { chip: 'late' } : {}) });
+    });
+    const unreviewed = new Set();   // an order has several lines: list it once
+    RL.forEach(l => {
+        if (l.status !== 'Pending' || unreviewed.has(l.rental_ref))
+            return;
+        const bk = l.rental_type === 'Add-on' ? BK.find(b => b.booking_ref === l.booking_ref) : null,
+            from = l.rental_type === 'Outside' ? l.pickup_date : bk && bk.start_at,
+            to = l.rental_type === 'Outside' ? l.due_at : bk && bk.end_at;
+        if (!from || (to && new Date(to).getTime() <= now))
+            return;
+        const start = new Date(from).getTime();
+        if (start - now > REVIEW_WARN)
+            return;
+        unreviewed.add(l.rental_ref);
+        put('runrev', `rp:${l.rental_ref}:${from}`, `${l.customer_name} (${l.rental_ref}, ${l.rental_type === 'Outside' ? 'pick-up' : 'session'} ${dOf(from)}, ${tOf(from)}, ${until(start - now)})`, start,
+            { tier: start <= now ? 1 : 2, ref: l.rental_ref, hl: 'rental', ...(start <= now ? { chip: 'late' } : {}) });
     });
 
     // a customer asked to extend a session
