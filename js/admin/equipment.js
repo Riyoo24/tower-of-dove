@@ -22,6 +22,7 @@ import {
 } from './helpers.js';
 import { customerChose, openOfferFor, paymentUnchecked, swapActions } from './swapOffer.js';
 import { sb } from '../config/supabaseClient.js';
+import { openActionMenu } from '../shared/actionMenu.js';
 import { loadCatalog } from '../shared/catalog.js';
 import { $, $$, badge, esc, pl, toast } from '../shared/utils.js';
 
@@ -163,6 +164,22 @@ function renderCategoryTabs() {
     $('#eq-cats').innerHTML = tab('All', 'All categories', STK.length) + names.map(n => tab(n, n, catItems(n).length)).join('');
 }
 
+/* One "..." button per row; its menu holds Edit, Hide / Show and Delete (same menu as Bookings and Rentals). */
+const eqMoreBtn = c => `<button type="button" class="btn sm line menu-btn eq-more" data-eqmenu="${c.equipment_id}" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ${esc(c.name)}" title="More actions"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`;
+
+const eqMenuItems = c => [
+    { act: 'eq-edit', id: c.equipment_id, label: 'Edit' },
+    { act: 'eq-vis', id: c.equipment_id, label: c.stock_status === 'Unavailable' ? 'Show' : 'Hide' },
+    { act: 'eq-del', id: c.equipment_id, label: 'Delete', danger: true }
+];
+
+document.addEventListener('click', e => {
+    const menuButton = e.target.closest('[data-eqmenu]');
+    const c = menuButton && STK.find(x => x.equipment_id === +menuButton.dataset.eqmenu);
+    if (c)
+        openActionMenu(menuButton, eqMenuItems(c));
+});
+
 export function renderEquipmentTab() {
     renderCategoryTabs();
     $$('#eq-opts button').forEach(b => {
@@ -186,7 +203,7 @@ export function renderEquipmentTab() {
         'Outside price',
         'Rent options',
         'Status',
-        ''
+        '<span class="eq-sr">More actions</span>'
     ],
         list.map(c => {
             const sub = c.description ? esc(c.description) : '';
@@ -205,9 +222,7 @@ export function renderEquipmentTab() {
                 priceTxt(c, 'o'),
                 chips,
                 badge(c.stock_status),
-                OWNER ? btn('eq-edit', c.equipment_id, 'Edit')
-                    + btn('eq-vis', c.equipment_id, c.stock_status === 'Unavailable' ? 'Show' : 'Hide', 1)
-                    + dbtn('eq-del', c.equipment_id, 'Delete') : ''
+                OWNER ? eqMoreBtn(c) : ''
             ];
         }));
     $$('#aeq tbody tr').forEach((tr, i) => { if (list[i]) tr.dataset.eqid = list[i].equipment_id; });

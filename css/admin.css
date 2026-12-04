@@ -849,6 +849,49 @@ body[data-role="admin"] .pubside:not(.collapsed) .lbl {
     padding: 10px 6px;
 }
 
+/* the "..." button that opens a row's menu (Edit, Hide / Show, Delete) */
+#aeq .eq-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border-color: var(--line-strong);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+}
+
+#aeq .eq-more svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+}
+
+#aeq .eq-more:hover:not(:disabled),
+#aeq .eq-more[aria-expanded="true"] {
+    background: var(--dove);
+    filter: none;
+}
+
+#aeq .eq-more:focus-visible {
+    outline: 2px solid var(--brand-hi);
+    outline-offset: 2px;
+}
+
+/* header text for the actions column: read by screen readers, not shown */
+.eq-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 /* ===== Customer ID photo in the rental details (dashboard) ===== */
 .idimg {
     display: block;
