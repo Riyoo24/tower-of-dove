@@ -1,11 +1,22 @@
 /* =====================================================================
    shared/actionMenu.js - the "Actions" dropdown (customer My bookings / My rental, staff Bookings / Rentals)
    ONE menu element lives on the page (not inside a table, whose scroll box would clip it).
-   openActionMenu(button, items, onPick): items = [{ act, label, id?, danger?, disabled? }]; onPick(act) runs after the menu closes.
+   openActionMenu(button, items, onPick, opts): items = [{ act, label, id?, danger?, disabled? }]; onPick(act) runs after the menu closes.
+   opts.align = 'left' lines the menu's left edge up with the button (for a button at the left of the page); the default lines up the right edges.
    An item with an id keeps it as data-id: the staff page's data-act click handler (admin/helpers.js ACT) then runs it, so onPick is optional.
    ===================================================================== */
 
-let menuEl = null, menuBtn = null, pick = null, watch = 0;
+let menuEl = null, menuBtn = null, menuOpts = {}, pick = null, watch = 0;
+
+/* put the menu under its button (above it when there is no room below); runs on open and again while the page scrolls */
+function place() {
+    const r = menuBtn.getBoundingClientRect(), h = menuEl.offsetHeight, w = menuEl.offsetWidth;
+    const below = r.bottom + 4 + h <= window.innerHeight || r.top - 4 - h < 0;
+    const left = menuOpts.align === 'left' ? r.left : r.right - w;
+    menuEl.style.top = `${Math.max(8, below ? r.bottom + 4 : r.top - 4 - h)}px`;
+    menuEl.style.transformOrigin = menuOpts.align === 'left' ? 'top left' : '';
+    menuEl.style.left = `${Math.max(8, Math.min(left, window.innerWidth - w - 8))}px`;
+}
 
 export function closeActionMenu() {
     if (!menuEl || menuEl.hidden)
@@ -53,10 +64,19 @@ function build() {
             closeActionMenu();
     });
     window.addEventListener('resize', closeActionMenu);
-    document.addEventListener('scroll', closeActionMenu, true);
+    // scrolling the page or a table moves the menu with its button; it closes only when the button scrolls out of view
+    document.addEventListener('scroll', e => {
+        if (menuEl.hidden || !menuBtn || menuEl.contains(e.target))
+            return;
+        const r = menuBtn.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth)
+            closeActionMenu();
+        else
+            place();
+    }, true);
 }
 
-export function openActionMenu(btn, items, onPick) {
+export function openActionMenu(btn, items, onPick, opts = {}) {
     if (!menuEl)
         build();
     const wasThis = menuBtn === btn && !menuEl.hidden;
@@ -68,11 +88,9 @@ export function openActionMenu(btn, items, onPick) {
         ? `<button type="button" role="menuitem" disabled>${it.label}</button>`
         : `<button type="button" role="menuitem" data-act="${it.act}"${it.id !== undefined ? ` data-id="${String(it.id).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]))}"` : ''}${it.danger ? ' class="danger"' : ''}>${it.label}</button>`).join('');
     menuEl.hidden = false;
-    const r = btn.getBoundingClientRect(), h = menuEl.offsetHeight, w = menuEl.offsetWidth;
-    const below = r.bottom + 4 + h <= window.innerHeight || r.top - 4 - h < 0;
-    menuEl.style.top = `${below ? r.bottom + 4 : r.top - 4 - h}px`;
-    menuEl.style.left = `${Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8))}px`;
     menuBtn = btn;
+    menuOpts = opts;
+    place();
     btn.setAttribute('aria-expanded', 'true');
     // a table that redraws itself (the staff lists refresh) takes the button away: close the menu with it
     watch = setInterval(() => {

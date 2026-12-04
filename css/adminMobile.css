@@ -152,20 +152,26 @@
         min-height: 44px;
     }
 
-    /* closed: only the search box (if any) and the button show */
-    #a-book > .row:not(.mf-open) > :not(#bk-q):not(.mf-btn),
-    #a-cust > .row:not(.mf-open) > :not(#cu-q):not(.mf-btn),
-    #apy > .row:first-child:not(.mf-open) > :not(.mf-btn),
-    #arn > .row:first-child:not(.mf-open) > :not(.mf-btn) {
+    /* the dropdowns of these bars live in the Filters menu (js/admin/mobileFilters.js): the selects never show on a phone.
+       The search box and the Bookings date field stay in the bar. */
+    #a-book > .row > select,
+    #a-cust > .row > select,
+    #apy > .row:first-child > select,
+    #arn > .row:first-child > select {
         display: none;
     }
 
-    #apy > .row:first-child:not(.mf-open),
-    #arn > .row:first-child:not(.mf-open) {
+    #apy > .row:first-child,
+    #arn > .row:first-child {
         margin-bottom: 8px;
     }
 
-    /* ---------- equipment: Filters and Add equipment share one row; the pills open under them ---------- */
+    /* the shared .menu-btn rule turns every direct span when the menu opens: only the arrow should turn */
+    .mf-btn.menu-btn[aria-expanded="true"] > span {
+        transform: none;
+    }
+
+    /* ---------- equipment: Filters and Add equipment share one row ---------- */
     #a-eqp > .row {
         display: flex;
         flex-direction: row;
@@ -175,7 +181,7 @@
         margin-bottom: 12px;
     }
 
-    #a-eqp > .row > .mf-btn {
+    #a-eqp > .row > #eq-filter {
         order: 1;
         min-height: 44px;
         padding-inline: 14px;
@@ -197,15 +203,6 @@
     #a-eqp #eq-add:hover:not(:disabled) {
         background: var(--brand-hi);
         box-shadow: none;
-    }
-
-    #a-eqp > .row > #eq-opts {
-        order: 3;
-        flex: 1 1 100%;
-    }
-
-    #a-eqp > .row:not(.mf-open) > #eq-opts {
-        display: none;
     }
 
     /* ---------- reports: the two pill lines sit closer together ---------- */

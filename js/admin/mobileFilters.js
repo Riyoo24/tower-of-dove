@@ -11,17 +11,73 @@
    button back, and the open or closed choice is remembered.
    ===================================================================== */
 
+import { openActionMenu } from '../shared/actionMenu.js';
+import { esc } from '../shared/utils.js';
+import { ACT } from './helpers.js';
+
 /* row: the filter bar. keep: a field that stays visible (the search box). scope: where the filters live
-   (default: the bar). slot: where the button goes (default: the bar, right after "keep"). on: counts pressed pills instead of fields. */
+   (default: the bar). slot: where the button goes (default: the bar, right after "keep"). on: counts pressed pills instead of fields.
+   menu: the button opens a dropdown menu with every <select> of the bar (a tick marks the chosen option), like the Equipment Filters menu.
+   The selects stay hidden on a phone (adminMobile.css); picking an option sets the select and fires its own input / change event. */
 const BARS = [
-    { row: '#a-book > .row', keep: '#bk-q' },
-    { row: '#a-cust > .row', keep: '#cu-q' },
-    { row: '#apy > .row:first-child' },
-    { row: '#arn > .row:first-child' },
-    { row: '#a-eqp > .row', on: '#eq-opts button[aria-pressed="true"]' },
+    { row: '#a-book > .row', keep: '#bk-q', menu: true },
+    { row: '#a-cust > .row', keep: '#cu-q', menu: true },
+    { row: '#apy > .row:first-child', menu: true },
+    { row: '#arn > .row:first-child', menu: true },
     { row: '#a-audit .al-bar', scope: '.al-filters', slot: '.al-tools' },
     { row: '#a-custrec .cr-bar', scope: '.cr-filters', slot: '.cr-tools' }
 ];
+
+/* names for dropdowns that have no aria-label; otherwise the first option ("All studios") would be the heading */
+const HEADING = { 'bk-s': 'Studio' };
+
+const headOf = sel => sel.getAttribute('aria-label') || HEADING[sel.id] || sel.options[0].textContent;
+
+let menuCfg = null;   // the bar whose menu is open, so a pick finds its selects again even after the bar is redrawn
+
+function menuItems(cfg) {
+    const row = document.querySelector(cfg.row), items = [];
+    let active = false;
+    row.querySelectorAll('select').forEach((sel, i) => {
+        items.push({ label: esc(headOf(sel)), disabled: true });
+        [...sel.options].forEach((o, j) => items.push({
+            act: 'mf-pick',
+            id: `${i}:${j}`,
+            label: `<span class="eq-ck" aria-hidden="true">${j === sel.selectedIndex ? '\u2713' : ''}</span>${esc(o.textContent)}`
+        }));
+        if (sel.selectedIndex > 0)
+            active = true;
+    });
+    if (active)
+        items.push({ act: 'mf-pick', id: 'clear', label: '<span class="eq-ck" aria-hidden="true"></span>Clear filters' });
+    return items;
+}
+
+const fire = el => {
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+};
+
+ACT['mf-pick'] = id => {
+    const row = menuCfg && document.querySelector(menuCfg.row);
+    if (!row)
+        return;
+    const sels = [...row.querySelectorAll('select')];
+    if (id === 'clear') {
+        sels.forEach(sel => {
+            if (sel.selectedIndex > 0) {
+                sel.selectedIndex = 0;
+                fire(sel);
+            }
+        });
+        return;
+    }
+    const [i, j] = id.split(':').map(Number), sel = sels[i];
+    if (!sel || sel.selectedIndex === j)
+        return;
+    sel.selectedIndex = j;
+    fire(sel);
+};
 
 const open = new Set();   // bars the person has opened, by selector, so a re-draw keeps them open
 let queued = false;
@@ -56,9 +112,14 @@ function sync() {
         if (!btn) {
             btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'btn sm line mf-btn';
+            btn.className = cfg.menu ? 'btn sm line mf-btn menu-btn' : 'btn sm line mf-btn';   // menu-btn: the shared menu leaves a click on it alone
             btn.innerHTML = `${ICON}<span>Filters</span><span class="mf-n" hidden></span>${CHEV}`;
             btn.addEventListener('click', () => {
+                if (cfg.menu) {
+                    menuCfg = cfg;
+                    openActionMenu(btn, menuItems(cfg), undefined, { align: 'left' });
+                    return;
+                }
                 const on = row.classList.toggle('mf-open');
                 btn.setAttribute('aria-expanded', on);
                 on ? open.add(cfg.row) : open.delete(cfg.row);
@@ -72,10 +133,12 @@ function sync() {
             else
                 row.prepend(btn);
         }
-        const isOpen = open.has(cfg.row);
-        row.classList.toggle('mf-open', isOpen);
-        if (btn.getAttribute('aria-expanded') !== String(isOpen))
-            btn.setAttribute('aria-expanded', isOpen);
+        if (!cfg.menu) {
+            const isOpen = open.has(cfg.row);
+            row.classList.toggle('mf-open', isOpen);
+            if (btn.getAttribute('aria-expanded') !== String(isOpen))
+                btn.setAttribute('aria-expanded', isOpen);
+        }
         /* only write when the number changed, so this does not trigger the observer in a loop */
         const n = countOf(cfg, row), badge = btn.querySelector('.mf-n');
         if (badge.textContent !== (n ? String(n) : '')) {

@@ -30,7 +30,7 @@ import { $, $$, badge, esc, pl, toast } from '../shared/utils.js';
 
 let eqLow = false;   // 'Low stock' filter on
 let eqNew = false;   // 'Newest added' on: newest equipment first (highest id)
-let eqCat = 'All';   // category tab picked in the Equipment list ('All' or a category name)
+let eqCat = 'All';   // category picked in the Equipment list ('All' or a category name)
 
 const eqThumb = c => c.image ? `<div class="eqthumb has"><img src="${esc(c.image)}" alt="${esc(c.name)}" width="52" height="52" loading="lazy" decoding="async"></div>` : `<div class="eqthumb" role="img" aria-label="No image yet">${PHICON}</div>`;
 
@@ -156,12 +156,30 @@ async function renderShortages() {
 const byOrder = (a, b) => (a.sort_order ?? a.equipment_id) - (b.sort_order ?? b.equipment_id) || a.equipment_id - b.equipment_id;
 const catItems = name => STK.filter(c => c.category_name === name);
 
-function renderCategoryTabs() {
+/* One Filters button replaces the Low stock / Newest added pills and the category tabs. Its menu lists them all. */
+function renderFilterBtn() {
     const names = CATS.map(x => x.category_name);
     if (eqCat !== 'All' && !names.includes(eqCat))
         eqCat = 'All';
-    const tab = (key, label, n) => `<button type="button" data-eqc="${esc(key)}" class="${key === eqCat ? 'on' : ''}">${esc(label)} <span class="mut">${n}</span></button>`;
-    $('#eq-cats').innerHTML = tab('All', 'All categories', STK.length) + names.map(n => tab(n, n, catItems(n).length)).join('');
+    const n = (eqLow ? 1 : 0) + (eqNew ? 1 : 0) + (eqCat !== 'All' ? 1 : 0), badge = $('#eq-fn');
+    badge.textContent = String(n);
+    badge.hidden = !n;
+}
+
+function eqFilterItems() {
+    const ck = on => `<span class="eq-ck" aria-hidden="true">${on ? '\u2713' : ''}</span>`,
+        item = (id, label, on, n) => ({ act: 'eq-filter', id, label: ck(on) + esc(label) + (n === undefined ? '' : ` <span class="mut">${n}</span>`) }),
+        head = label => ({ label, disabled: true }),
+        active = eqLow || eqNew || eqCat !== 'All';
+    return [
+        head('Show'),
+        item('low', 'Low stock', eqLow),
+        item('new', 'Newest added', eqNew),
+        head('Category'),
+        item('cat:', 'All categories', eqCat === 'All', STK.length),
+        ...CATS.map(x => item('cat:' + x.category_name, x.category_name, eqCat === x.category_name, catItems(x.category_name).length)),
+        ...(active ? [{ act: 'eq-filter', id: 'clear', label: ck(false) + 'Clear filters' }] : [])
+    ];
 }
 
 /* One "..." button per row; its menu holds Edit, Hide / Show and Delete (same menu as Bookings and Rentals). */
@@ -180,13 +198,25 @@ document.addEventListener('click', e => {
         openActionMenu(menuButton, eqMenuItems(c));
 });
 
+/* The table box ends a little above the bottom of the window, wherever it starts (it starts lower when the page text wraps).
+   Measured here because the start changes; the shared 60vh cap in CSS leaves an empty band under the table. Phones keep the CSS cap. */
+function fitTable() {
+    const tw = $('#aeq .tw');
+    if (!tw)
+        return;
+    if (!tw.offsetParent || window.innerWidth <= 820) {
+        tw.style.maxHeight = '';
+        return;
+    }
+    const top = tw.getBoundingClientRect().top + window.scrollY;
+    tw.style.maxHeight = Math.max(320, window.innerHeight - top - 60) + 'px';
+}
+
+window.addEventListener('resize', fitTable);
+new ResizeObserver(fitTable).observe($('#a-eqp'));   // also runs when the Equipment tab is shown
+
 export function renderEquipmentTab() {
-    renderCategoryTabs();
-    $$('#eq-opts button').forEach(b => {
-        const on = b.dataset.eqopt === 'low' ? eqLow : eqNew;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-pressed', String(on));
-    });
+    renderFilterBtn();
     const list = STK.filter(c => (eqCat === 'All' || c.category_name === eqCat)
         && (!eqLow || c.stock_status === 'Low' || c.stock_status === 'In Use' || c.stock_status === 'Out of Stock'));
     list.sort(eqNew ? (a, b) => b.equipment_id - a.equipment_id   // newest added first
@@ -231,6 +261,7 @@ export function renderEquipmentTab() {
         : OWNER && eqNew ? 'Turn off Newest added to drag and re-order.' : '';
     $('#eq-drag-hint').textContent = hint;
     renderShortages();
+    fitTable();
 }
 
 /* ---- drag and drop: the order saved here is the order customers see ---- */
@@ -310,24 +341,23 @@ async function saveOrder(movedId, targetId, before) {
 }
 
 /* Admin-only view filters (never saved, never change the customer pages) */
-$('#eq-opts').addEventListener('click', e => {
-    const t = e.target.closest('[data-eqopt]');
-    if (!t)
-        return;
-    if (t.dataset.eqopt === 'low')
-        eqLow = !eqLow;
-    else
-        eqNew = !eqNew;
-    renderEquipmentTab();
+document.addEventListener('click', e => {
+    const b = e.target.closest('#eq-filter');
+    if (b)
+        openActionMenu(b, eqFilterItems(), undefined, { align: 'left' });
 });
 
-$('#eq-cats').addEventListener('click', e => {
-    const t = e.target.closest('[data-eqc]');
-    if (!t)
-        return;
-    eqCat = t.dataset.eqc;
+ACT['eq-filter'] = id => {
+    if (id === 'low')
+        eqLow = !eqLow;
+    else if (id === 'new')
+        eqNew = !eqNew;
+    else if (id === 'clear')
+        eqLow = eqNew = false, eqCat = 'All';
+    else
+        eqCat = id.slice(4) || 'All';
     renderEquipmentTab();
-});
+};
 
 ACT['eq-chip'] = async id => {
     const [eid, field] = id.split(':'), c = STK.find(x => x.equipment_id === +eid);

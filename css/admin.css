@@ -849,6 +849,58 @@ body[data-role="admin"] .pubside:not(.collapsed) .lbl {
     padding: 10px 6px;
 }
 
+/* Equipment: Add equipment sits right beside Filters, not at the far right */
+#a-eqp > .row {
+    justify-content: flex-start;
+}
+
+/* the Filters button above the table: opens one menu (Low stock, Newest added, categories) */
+#eq-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+}
+
+#eq-filter .eq-fic {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+#eq-filter .eq-fn {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 99px;
+    background: var(--brand);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+/* the shared .menu-btn rule turns every direct span when the menu opens: only the arrow should turn */
+#eq-filter[aria-expanded="true"] > .eq-fn {
+    transform: none;
+}
+
+#eq-filter .eq-fn[hidden] {
+    display: none;
+}
+
+/* tick column inside the Filters menu, so labels line up whether ticked or not */
+.actmenu .eq-ck {
+    display: inline-block;
+    width: 1.4em;
+}
+
 /* the "..." button that opens a row's menu (Edit, Hide / Show, Delete) */
 #aeq .eq-more {
     display: inline-flex;

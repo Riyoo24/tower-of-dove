@@ -363,13 +363,9 @@
                         <h1>Equipment Management</h1>
                         <p class="sub">Total stock the studio owns. Stock drops when a rental is approved and returns when it comes back.</p>
                         <div class="row" style="margin-bottom:12px">
-                            <div class="tabs" id="eq-opts" style="margin:0" aria-label="Equipment filters">
-                                <button type="button" data-eqopt="low" aria-pressed="false">Low stock</button>
-                                <button type="button" data-eqopt="new" aria-pressed="false">Newest added</button>
-                            </div>
+                            <button type="button" class="btn line menu-btn" id="eq-filter" aria-haspopup="menu" aria-expanded="false"><svg class="eq-fic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Filters <span class="eq-fn" id="eq-fn" hidden></span><span aria-hidden="true">&#9662;</span></button>
                             <button class="btn gold" id="eq-add">Add equipment</button>
                         </div>
-                        <div class="tabs" id="eq-cats" style="margin:0 0 12px" aria-label="Filter by category"></div>
                         <p class="mut" id="eq-drag-hint" style="margin:0 0 8px"></p>
                         <div class="card" id="aeq"></div>
                     </section>
