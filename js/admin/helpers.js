@@ -18,6 +18,9 @@ export const num = n => Number(n) || 0;
 
 export const money = n => peso(Math.round(num(n) * 100) / 100);
 
+/* the same, always with two decimals (₱1,920.00): used by the Reports tab */
+export const money2 = n => '₱' + (Math.round(num(n) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 /* how the customer paid online: 'full' = full payment (100%), anything else = 50% down payment */
 export const isFull = opt => opt === 'full';
 export const payLabel = opt => isFull(opt) ? 'Full payment' : 'Down payment (50%)';
@@ -312,7 +315,7 @@ $('#eqdlg').addEventListener('click', e => {
 });
 
 /* ---- "Are you sure?" window ----
-   askConfirm({ title, message, ok, cancel, danger }) resolves true (confirmed) or false (cancelled, Esc or click outside).
+   askConfirm({ title, message, warn, ok, cancel, danger }) resolves true (confirmed) or false (cancelled, Esc or click outside).
    It opens on top of every other window, so it also works inside the Verify drawer. */
 const cf = document.createElement('dialog');
 cf.className = 'dlg confirm';
@@ -345,11 +348,11 @@ cf.addEventListener('cancel', e => {
     cfClose(false);
 });   // Esc key
 
-export function askConfirm({ title = 'Are you sure?', message = '', ok = 'Yes, confirm', cancel = 'Cancel', danger = false } = {}) {
+export function askConfirm({ title = 'Are you sure?', message = '', warn = '', ok = 'Yes, confirm', cancel = 'Cancel', danger = false } = {}) {
     cfClose(false);
     return new Promise(resolve => {
         cfDone = resolve;
-        cf.innerHTML = `<div class="in"><h2 style="margin:0 0 8px">${esc(title)}</h2>${message ? `<p class="mut">${esc(message)}</p>` : ''}
+        cf.innerHTML = `<div class="in"><h2 style="margin:0 0 8px">${esc(title)}</h2>${message || warn ? `<p class="mut">${esc(message)}${warn ? ` <b class="cf-red">${esc(warn)}</b>` : ''}</p>` : ''}
       <div class="acts"><button type="button" class="btn line" data-cf="no">${esc(cancel)}</button><button type="button" class="btn ${danger ? 'bad' : 'gold'}" data-cf="yes">${esc(ok)}</button></div></div>`;
         cf.showModal();
         cf.querySelector('[data-cf="no"]').focus();   // Cancel has the focus, so Enter never confirms by accident
@@ -358,7 +361,7 @@ export function askConfirm({ title = 'Are you sure?', message = '', ok = 'Yes, c
 
 /* every button with data-act runs ACT[name](id).
    If CONFIRM[name] exists, it gives the "Are you sure?" text first and the action only runs after a Yes.
-   CONFIRM[name](id, button) returns { title, message, ok, cancel, danger }, or nothing to skip the question. */
+   CONFIRM[name](id, button) returns { title, message, warn, ok, cancel, danger }   (warn = red text added to the end of the message), or nothing to skip the question. */
 export const ACT = {};
 
 export const CONFIRM = {};

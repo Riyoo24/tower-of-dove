@@ -320,7 +320,8 @@ CONFIRM['bk-done'] = ref => ({
 });
 CONFIRM['bk-cx'] = ref => ({
     title: 'Cancel this booking?',
-    message: `${bkWho(findBk(ref))} will be cancelled and the time slot is released. This can't be undone.`,
+    message: `${bkWho(findBk(ref))} will be cancelled and the time slot will be released. This action cannot be undone.`,
+    warn: (findBk(ref) || {}).payment_status === 'Verified' ? 'Please note: the payment received is non-refundable and will not be returned to the customer.' : '',
     ok: 'Yes, cancel booking',
     cancel: 'No, keep it',
     danger: true

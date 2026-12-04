@@ -50,6 +50,13 @@ const CATALOG = [
 const LABEL = new Map(CATALOG.flatMap(([, list]) => list));
 const labelOf = code => LABEL.get(code) || code;
 
+/* Outside rentals (OUT-...) share the add-on codes in the database. Only the wording changes: "Add-on requested" -> "Outside rental requested". */
+const isOutside = r => !!r && ((r.details && r.details.rental_type === 'Outside') || /^OUT-/i.test(r.entity_ref || ''));
+const labelFor = r => {
+    const t = labelOf(r.action);
+    return r.category === 'Add-ons' && isOutside(r) ? t.replace(/^Add-on/, 'Outside rental') : t;
+};
+
 /* what the person actually paid: these add up to "Spent" in the summary strip */
 const SPENT = new Set(['payment.verified', 'payment.recorded', 'payment.balance_collected', 'fee.late_paid', 'fee.damage_paid']);
 
@@ -216,7 +223,7 @@ function rowHtml(r, i) {
     return `<tr class="cr-r row-in" style="--ri-d:${Math.min(i, 12) * 28}ms" data-cat="${esc(r.category)}">
       <td class="c-time" data-l="When"><time datetime="${esc(r.created_at)}" title="${esc(fullOf(r.created_at))}"><b>${esc(dateOf(r.created_at))}</b><span class="mut">${esc(timeOf(r.created_at))}</span></time></td>
       <td class="c-who" data-l="Customer"><span class="cr-name" title="${esc(r.customer_name)}">${esc(r.customer_name)}</span>${tagHtml(r)}</td>
-      <td class="c-act" data-l="Event"><span class="cr-chip" title="${esc(r.action)}">${esc(labelOf(r.action))}</span></td>
+      <td class="c-act" data-l="Event"><span class="cr-chip" title="${esc(r.action)}">${esc(labelFor(r))}</span></td>
       <td class="c-desc" data-l="What happened"><span class="cr-clamp" title="${esc(r.description)}">${esc(r.description)}</span></td>
       <td class="c-amt" data-l="Amount">${amt ? `<b>${esc(amt)}</b>` : '<span class="mut">-</span>'}</td>
       <td class="c-det"><button type="button" class="btn sm line" data-act="cr-det" data-id="${r.record_id}" aria-expanded="false" aria-controls="cr-d-${r.record_id}">Details</button></td>
@@ -270,7 +277,7 @@ function stepLabel(x) {
         case 'payment.sent': return d.payment_for === 'booking payment' && d.payment_option === 'down' ? 'Down payment sent' : 'Payment sent';
         case 'booking.approved': return 'Approved';
         case 'arrival.checked_in': return 'Arrived';
-        default: return labelOf(x.action);
+        default: return labelFor(x);
     }
 }
 
@@ -467,7 +474,7 @@ async function exportCsv() {
         }
         const label = f.from || f.to ? `${f.from || 'start'} to ${f.to || 'today'}` : 'All dates';
         const rows = out.map(r => [csvTime(r.created_at), r.customer_name, r.account_type, (r.details && r.details.username) || '', (r.details && r.details.phone) || '',
-            r.category, labelOf(r.action), r.description, r.entity_ref || '', r.related_ref || '', r.studio || '', r.source || '',
+            r.category, labelFor(r), r.description, r.entity_ref || '', r.related_ref || '', r.studio || '', r.source || '',
             r.amount === null || r.amount === undefined ? '' : num(r.amount).toFixed(2), r.handled_by || '',
             r.old_values ? JSON.stringify(r.old_values) : '', r.new_values ? JSON.stringify(r.new_values) : '']);
         csvDownload(`tower-of-dove-customer-records-${f.from || f.to ? (f.from || 'start') + '_to_' + (f.to || dayOffset(0)) : dayOffset(0)}.csv`, [{

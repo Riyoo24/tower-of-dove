@@ -144,7 +144,7 @@
 
 #a-custrec .cr-tbl {
     width: 100%;
-    min-width: 900px;
+    min-width: 1180px;
     table-layout: fixed;
     border-collapse: collapse;
 }
@@ -183,7 +183,9 @@
 #a-custrec .c-time { width: 118px; }
 #a-custrec .c-who  { width: 184px; }
 #a-custrec .c-act  { width: 168px; }
-#a-custrec .c-amt  { width: 120px; text-align: right; }
+#a-custrec .c-ref  { width: 150px; }
+#a-custrec .c-amt  { width: 110px; text-align: right; }
+#a-custrec .c-by   { width: 128px; }
 #a-custrec .c-det  { width: 92px; text-align: right; }
 
 #a-custrec .c-time time {
@@ -265,9 +267,34 @@
     line-height: 1.35;
 }
 
+#a-custrec .c-ref b,
+#a-custrec .cr-sub {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#a-custrec .cr-sub {
+    font-size: 12px;
+}
+
 #a-custrec .c-amt b {
     font-size: 14px;
     font-variant-numeric: tabular-nums;
+}
+
+#a-custrec .cr-by {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+}
+
+#a-custrec .cr-by.cust,
+#a-custrec .cr-by.sys {
+    color: var(--mut);
 }
 
 /* ---------- Details row: facts on the left, Booking journey on the right (as in the prototype) ---------- */
@@ -520,8 +547,10 @@
     #a-custrec .c-who  { grid-column: 1 / -1; grid-row: 2; width: auto; display: flex; gap: 8px; align-items: center; }
     #a-custrec .c-who .cr-tag { margin: 0; }
     #a-custrec .c-desc { grid-column: 1 / -1; grid-row: 3; }
-    #a-custrec .c-amt  { grid-column: 1; grid-row: 4; width: auto; align-self: center; text-align: left; }
-    #a-custrec .c-det  { grid-column: 2; grid-row: 4; width: auto; }
+    #a-custrec .c-ref  { grid-column: 1; grid-row: 4; width: auto; align-self: center; }
+    #a-custrec .c-amt  { grid-column: 2; grid-row: 4; width: auto; align-self: center; }
+    #a-custrec .c-by   { grid-column: 1; grid-row: 5; width: auto; align-self: center; }
+    #a-custrec .c-det  { grid-column: 2; grid-row: 5; width: auto; }
 
     #a-custrec .cr-d {
         display: block;

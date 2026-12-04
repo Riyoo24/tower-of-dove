@@ -9,7 +9,7 @@
    buildAnalytics() (admin/analytics.js) writes the card, reports.js calls mountRevenueChart(data) once it is on screen.
    ===================================================================== */
 
-import { money } from './helpers.js';
+import { money2 } from './helpers.js';
 import { smooth } from './trendChart.js';
 import { sum } from '../shared/utils.js';
 
@@ -33,8 +33,8 @@ export function mountRevenueChart({ items, unit }) {
 
     /* summary row */
     const stats = root.querySelectorAll('.tc-stats b');
-    stats[0].textContent = money(total / n);
-    stats[1].textContent = `${items[best].label} (${money(vals[best])})`;
+    stats[0].textContent = money2(total / n);
+    stats[1].textContent = `${items[best].label} (${money2(vals[best])})`;
     stats[2].textContent = `${vals.filter(v => v > 0).length} of ${n}`;
 
     const geo = () => {
@@ -83,21 +83,21 @@ export function mountRevenueChart({ items, unit }) {
             if (cl) {
                 cl.style.display = dot.style.display = chip.style.display = 'none';
             }
-            valEl.innerHTML = `${money(total)}<small>in this period</small>`;
+            valEl.innerHTML = `${money2(total)}<small>in this period</small>`;
             dEl.innerHTML = first > 0
                 ? `<b>${last >= first ? '\u25B2 +' : '\u25BC \u2212'}${Math.round(Math.abs(last - first) / first * 100)}%</b><span>second half vs first half</span>`
-                : last > 0 ? `<b>\u25B2 +${money(last)}</b><span>second half vs first half</span>` : '<span>No change</span>';
+                : last > 0 ? `<b>\u25B2 +${money2(last)}</b><span>second half vs first half</span>` : '<span>No change</span>';
             return;
         }
         const v = vals[i];
-        valEl.innerHTML = `${money(v)}<small>${unitName === 'week' ? 'week of ' : 'on '}${items[i].label}</small>`;
+        valEl.innerHTML = `${money2(v)}<small>${unitName === 'week' ? 'week of ' : 'on '}${items[i].label}</small>`;
         if (i === 0)
             dEl.innerHTML = `<span>First ${unitName} in this period</span>`;
         else {
             const p = vals[i - 1], d = v - p;
             const pct = p > 0 ? ` (${d > 0 ? '+' : ''}${Math.round(d / p * 100)}%)` : '';
             dEl.innerHTML = d === 0 ? `<span>Same as ${items[i - 1].label}</span>`
-                : `<b>${d > 0 ? '\u25B2 +' : '\u25BC \u2212'}${money(Math.abs(d))}${pct}</b><span>vs ${items[i - 1].label}</span>`;
+                : `<b>${d > 0 ? '\u25B2 +' : '\u25BC \u2212'}${money2(Math.abs(d))}${pct}</b><span>vs ${items[i - 1].label}</span>`;
         }
         if (!cl)
             return;

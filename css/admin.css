@@ -1062,6 +1062,7 @@ tr.has-why td {
 .na-card[data-top="1"] .na-n { background: var(--brand); color: #fff; }
 .na-card[data-top="2"] .na-n { background: var(--warn); color: #261b00; }
 .na-card[data-top="3"] .na-n { background: var(--info); color: #0c1a3a; }
+.na-card[data-top="5"] .na-n { background: var(--ok); color: #06241b; }
 .na-card[data-top="0"] .na-n { background: var(--ok); color: #06241b; }
 .na-trig .na-t { display: flex; flex-direction: column; min-width: 0; flex: 1; overflow: hidden; opacity: 0; transition: opacity .12s; }
 .na-trig .na-t b { font-size: 14px; white-space: nowrap; }
@@ -1112,6 +1113,7 @@ tr.has-why td {
 .na-tier.t2 { --tc: var(--warn); }
 .na-tier.t3 { --tc: var(--info); }
 .na-tier.t4 { --tc: var(--mut); }
+.na-tier.t5 { --tc: var(--ok); }
 .na-rows { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 8px; }
 .na-row { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); padding: 11px 12px; transition: opacity .22s, transform .22s; }
 .t1 .na-row { border-color: #FF7A8566; }   /* a steady red edge, as on the Overdue rentals card */

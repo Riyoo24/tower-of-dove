@@ -1599,3 +1599,34 @@ dialog.qr-zoom p {
         max-height: calc(100dvh - 16px);
     }
 }
+/* next-step card: the big "what to do next" pop-up after a walk-in transaction (js/shared/nextStep.js) */
+.next-step {
+    position: fixed;
+    left: 50%;
+    top: 20px;
+    transform: translateX(-50%);
+    z-index: 310;
+    width: min(460px, calc(100vw - 32px));
+    padding: 16px 18px 16px;
+    border-radius: 14px;
+    background: var(--char);
+    color: #fff;
+    border: 1px solid #3A3A44;
+    border-left: 5px solid var(--ok, #2BB673);
+    box-shadow: 0 18px 50px #000b;
+    animation: ns-in .28s cubic-bezier(.2, .9, .3, 1.2);
+}
+.next-step[hidden] { display: none; }
+.next-step[popover] { inset: auto; top: 20px; left: 50%; margin: 0; overflow: visible; height: auto; }
+.next-step[data-tone="warn"] { border-left-color: var(--warn, #E8A33D); }
+.ns-head { display: flex; align-items: center; gap: 10px; }
+.ns-head b { flex: 1; font-size: 17px; line-height: 1.25; }
+.ns-ico { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg, #12301f); color: var(--ok, #2BB673); }
+.ns-ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.next-step[data-tone="warn"] .ns-ico { background: var(--warn-bg, #3a2a0e); color: var(--warn, #E8A33D); }
+.ns-x { flex: none; background: none; border: 0; color: #fff9; font-size: 24px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.ns-x:hover, .ns-x:focus-visible { color: #fff; background: #ffffff1f; }
+.ns-text { margin: 10px 0 14px 38px; font-size: 14.5px; line-height: 1.45; color: #e9e9ee; }
+.ns-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 38px; }
+@keyframes ns-in { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .next-step { animation: none; } }

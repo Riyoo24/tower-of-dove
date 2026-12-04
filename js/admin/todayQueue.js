@@ -6,12 +6,13 @@
    reload, so the card always starts expanded).
    Rows are STATE, worked out again on every call from data the dashboard already loaded (no queries):
      1. Overdue return : an Active rental line, not returned, past its due time. One row per rental. Button: Open rental.
-     2. Arrival        : an Approved booking starting within 2 hours (or already late) whose customer is not checked in.
+     2. Arrival        : an Approved booking starting today, within 2 hours (or already late) whose customer is not checked in.
                          Button: Check in (ACT 'bk-checkin'). Only when 87_booking_check_in.sql is installed (CHK_OK).
      3. Ending soon    : an In Progress session ending within 30 minutes (or over time). Button: Extend 1 hr, which opens the
                          existing Extend window (ACT 'bk-ext', staff_extend_session) with its payment choice. Never one-tap.
-     4. Unpaid balance : a booking balance (Approved / In Progress), unpaid damage fees and unpaid late fees. Button: Collect,
+     4. Unpaid balance : a booking balance (Approved starting today or earlier / In Progress), unpaid damage fees and unpaid late fees. Button: Collect,
                          which opens the existing balance / collect windows. Never one-tap.
+   2b. Rental to issue: an Approved outside rental whose pick-up day is today or earlier (counted with Arrivals). Button: Issue / Collect balance & issue.
    Order: overdue returns (oldest first), then arrivals and ending sessions together by time, then unpaid (oldest first).
    Buttons use data-act, so helpers.js runs the same "Are you sure?" questions and busy lock as everywhere else, and
    checkIn.js / bookings.js show the toast through afterAction().
@@ -24,8 +25,9 @@ import { balanceOf } from './bookings.js';
 import { needsCheckIn } from './checkInInfo.js';
 import { money, tOf, who } from './helpers.js';
 import { openLateFees } from './overview.js';
-import { setRentalFilter } from './rentals.js';
-import { esc } from '../shared/utils.js';
+import { groups, issueLabel, rentalBalance, setRentalFilter } from './rentals.js';
+import { replacementPending } from './swapOffer.js';
+import { esc, manilaDay, manilaParts } from '../shared/utils.js';
 
 const MIN = 60000;
 const ARRIVE_WINDOW = 120 * MIN;   // an arrival shows up 2 hours before the booking starts
@@ -78,12 +80,14 @@ function collect(now) {
     }));
     over.sort((a, b) => a.ts - b.ts);
 
+    const today = manilaDay(0);
     BK.forEach(b => {
         const start = ms(b.start_at), end = ms(b.end_at);
         if (start === null || end === null)
             return;
+        const startsByToday = manilaParts(start).date <= today;   // Manila day; a booking on a later day is not today's job
         // 2. arrivals
-        if (CHK_OK && b.status === 'Approved' && start - now <= ARRIVE_WINDOW && end > now && needsCheckIn(b.booking_ref))
+        if (CHK_OK && b.status === 'Approved' && startsByToday && start - now <= ARRIVE_WINDOW && end > now && needsCheckIn(b.booking_ref))
             timed.push({
                 type: 'arrive', key: `a:${b.booking_ref}`, ts: start, tone: start <= now ? 'warn' : 'info', title: b.customer_name,
                 sub: `${b.booking_ref}, ${b.studio_name}, starts ${tOf(b.start_at)}`, chip: when(start, now),
@@ -96,13 +100,33 @@ function collect(now) {
                 sub: `${b.booking_ref}, ${b.studio_name}, ends ${tOf(b.end_at)}`, chip: end <= now ? `${when(end, now, 'over')}` : `ends ${when(end, now)}`,
                 cta: 'Extend 1 hr', act: 'bk-ext', id: b.booking_ref
             });
-        // 4a. booking balance
-        if (['Approved', 'In Progress'].includes(b.status) && balanceOf(b) > EPS)
+        // 4a. booking balance. An Approved booking only counts on the day it starts (or later): one on a future date is not today's job.
+        if (['Approved', 'In Progress'].includes(b.status) && balanceOf(b) > EPS
+            && (b.status === 'In Progress' || startsByToday))
             unpaid.push({
                 type: 'unpaid', key: `b:${b.booking_ref}`, ts: start, tone: 'warn', title: b.customer_name,
                 sub: `${b.booking_ref}, balance ${money(balanceOf(b))}`, chip: 'Balance',
                 cta: 'Collect', act: b.status === 'Approved' ? 'bk-go' : 'bk-done', id: b.booking_ref
             });
+    });
+    // 2b. rentals to hand over: an Approved (verified) outside rental whose pick-up day is today or earlier, or an add-on whose
+    //     booking is already running. Its own unpaid balance is collected in the same step ("Collect balance & issue").
+    //     An add-on still waiting for its booking to start is NOT listed: the booking row (Check in / Start) covers it.
+    groups().forEach(g => {
+        if (g.status !== 'Approved' || !g.lines.some(l => !l.line_returned_at) || replacementPending(g.ref))
+            return;
+        const bk = g.type === 'Add-on' && g.booking ? BK.find(x => x.booking_ref === g.booking) : null;
+        if (g.type === 'Add-on' && (!bk || bk.status === 'Approved'))
+            return;
+        const at = ms(g.type === 'Outside' ? g.lines[0].pickup_date : bk.start_at);
+        if (at === null || manilaParts(at).date > today)
+            return;
+        const bal = rentalBalance(g);
+        timed.push({
+            type: 'arrive', key: `r:${g.ref}`, ts: at, tone: at <= now ? 'warn' : 'info', title: g.customer || g.ref,
+            sub: `${g.ref}, ${g.type === 'Outside' ? 'outside rental' : 'add-on'} to issue${bal > EPS ? `, balance ${money(bal)}` : ''}`,
+            chip: when(at, now), cta: issueLabel(g), act: 'rn-issue', id: g.ref
+        });
     });
     timed.sort((a, b) => a.ts - b.ts);
 

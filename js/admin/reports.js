@@ -4,7 +4,7 @@
    ===================================================================== */
 
 import { BK, CUS, DMG, REV, RL, STK, STU } from './data.js';
-import { KPI, bkStatus, dOf, hbs, money, num, tOf, tb, tbl } from './helpers.js';
+import { KPI, bkStatus, dOf, hbs, money2, num, tOf, tb, tbl } from './helpers.js';
 import { buildAnalytics, lineIncome } from './analytics.js';
 import { mountRevenueChart } from './revenueChart.js';
 import { csvDownload, plain, printSection, slug } from './export.js';
@@ -132,7 +132,7 @@ export function renderReports() {
             body = wide(shortDate(da) + ' compared with ' + shortDate(db))
                 + '<div class="card" style="margin-top:16px"><h3 style="margin-bottom:8px">Bookings by studio</h3><div id="h2"></div></div>';
             post = () => {
-                tb('h1', head('Metric'), [...m.map(x => [x[0], x[1], x[2], chg(x[1], x[2])]), ['Hours booked', hA, hZ, chg(hA, hZ)], ['Booked value', money(vA), money(vZ), chg(vA, vZ, money)]]);
+                tb('h1', head('Metric'), [...m.map(x => [x[0], x[1], x[2], chg(x[1], x[2])]), ['Hours booked', hA, hZ, chg(hA, hZ)], ['Booked value', money2(vA), money2(vZ), chg(vA, vZ, money2)]]);
                 tb('h2', head('Studio'), studios.map(x => [esc(x[0]), x[1], x[2], chg(x[1], x[2])]));
             };
         }
@@ -142,8 +142,8 @@ export function renderReports() {
         // damage fees: money OWED until Paid, so only fees paid in this period are counted, on their own line
         const dmgPaid = DMG.filter(d => d.status === 'Paid' && d.paid_at && inR(dOf(d.paid_at)));
         const dmgOwed = DMG.filter(d => ['Unpaid', 'Pending'].includes(d.status) && num(d.amount) > 0);
-        k = [['Studio revenue', money(sv)], ['Equipment revenue', money(ev)], ['Total revenue', money(sv + ev)],
-            ['Damage fees collected', money(sum(dmgPaid.map(d => num(d.amount))))], ['Damage fees still unpaid', money(sum(dmgOwed.map(d => num(d.amount))))]];
+        k = [['Studio revenue', money2(sv)], ['Equipment revenue', money2(ev)], ['Total revenue', money2(sv + ev)],
+            ['Damage fees collected', money2(sum(dmgPaid.map(d => num(d.amount))))], ['Damage fees still unpaid', money2(sum(dmgOwed.map(d => num(d.amount))))]];
         sec = [
             { title: 'Revenue by studio (PHP)', head: ['Studio', 'Revenue'], rows: STU.map(s => [s.name, sum(revs.filter(r => r.kind === 'Studio' && r.studio_name === s.name).map(r => num(r.amount)))]) },
             { title: 'Estimated rental income by equipment (PHP)', head: ['Equipment', 'Income'], rows: STK.map(e => [e.name, Math.round(sum(lines.filter(l => l.equipment_id === e.equipment_id).map(lineIncome)) * 100) / 100]).filter(x => x[1] > 0) },
@@ -154,16 +154,16 @@ export function renderReports() {
             + '<div class="card" style="margin-top:16px"><h3 style="margin-bottom:8px">Damage fees paid in this period</h3><div id="h3"></div></div>';
         post = () => {
             tb('h3', ['Rental', 'Customer', 'Item', 'Fee', 'Paid by', 'Paid on'], dmgPaid.map(d => [
-                esc(d.rental_ref), esc(d.customer_name), esc(d.equipment_name) + ' x' + d.quantity, money(d.amount),
+                esc(d.rental_ref), esc(d.customer_name), esc(d.equipment_name) + ' x' + d.quantity, money2(d.amount),
                 esc(d.paid_method || '-'), shortDate(dOf(d.paid_at))
             ]));
             hbs('h1', STU.map(s => {
                 const v = sum(revs.filter(r => r.kind === 'Studio' && r.studio_name === s.name).map(r => num(r.amount)));
-                return [s.name, money(v), v];
+                return [s.name, money2(v), v];
             }));
             hbs('h2', STK.map(e => {
                 const v = sum(lines.filter(l => l.equipment_id === e.equipment_id).map(lineIncome));
-                return [e.name, money(v), v];
+                return [e.name, money2(v), v];
             }).filter(x => x[2] > 0));
         };
     } else if (rt === 'Rental') {
@@ -178,12 +178,12 @@ export function renderReports() {
         }).filter(x => x.times > 0).sort((a, b) => b.times - a.times);
         k = [
             ['Items rented', sum(by.map(x => x.times))],
-            ['Rental income', money(sum(by.map(x => x.income)))],
+            ['Rental income', money2(sum(by.map(x => x.income)))],
             ['Most rented', by.length ? esc(by[0].n) : 'None', by.length && by[0].cat ? `<span class="so-cat">${esc(by[0].cat)}</span>` : '']
         ];
         sec = [{ title: 'Rental activity', head: ['Equipment', 'Category', 'Times rented', 'Income (PHP)'], rows: by.map(x => [x.n, x.cat, x.times, Math.round(x.income * 100) / 100]) }];
         body = wide('Rental activity');
-        post = () => tb('h1', ['Equipment', 'Category', 'Times rented', 'Income'], by.map(x => [esc(x.n), x.cat ? `<span class="so-cat">${esc(x.cat)}</span>` : '-', String(x.times), money(x.income)]));
+        post = () => tb('h1', ['Equipment', 'Category', 'Times rented', 'Income'], by.map(x => [esc(x.n), x.cat ? `<span class="so-cat">${esc(x.cat)}</span>` : '-', String(x.times), money2(x.income)]));
     } else if (rt === 'Customer') {
         const sp = {};
         const get = (id, n) => (sp[id] = sp[id] || {
@@ -215,14 +215,14 @@ export function renderReports() {
             ['Customers who spent', cu.length],
             ['Registered', cu.filter(c => acct(c.id) === 'Registered').length],
             ['Guests', cu.filter(c => acct(c.id) === 'Guest').length],
-            ['Total spent', money(sum(cu.map(c => c.t)))]
+            ['Total spent', money2(sum(cu.map(c => c.t)))]
         ];
         sec = [{ title: 'Customer spending', head: ['Customer', 'Account', 'Studio bookings (PHP)', 'Equipment (PHP)', 'Total spent (PHP)'], rows: cu.map(c => [c.n, acct(c.id) || '', c.ss, Math.round(c.qs * 100) / 100, Math.round(c.t * 100) / 100]) }];
         body = wide('Customer spending') + '<div id="h2"></div>';
         post = () => {
             tb('h1', ['Customer', 'Total spent', ''], cu.map(x => [
                 esc(x.n),
-                money(x.t),
+                money2(x.t),
                 `<button class="btn sm ${x.id === hc ? '' : 'line'}" data-h="${x.id}">View history</button>`
             ]));
             const x = cu.find(y => y.id === hc);
@@ -233,10 +233,10 @@ export function renderReports() {
                     esc(y.studio_name),
                     shortDate(dOf(y.start_at)),
                     String(Math.round(num(y.hours))),
-                    money(y.total_amount)
+                    money2(y.total_amount)
                 ]))}
-        <h3 style="font-size:14px;margin-top:14px">Equipment rented</h3>${tbl(['Equipment', 'Qty', 'Date', 'Amount'], x.q.map(y => [esc(y.equipment_name), String(y.quantity), shortDate(dOf(y.created_at)), money(lineIncome(y))]))}
-        <div class="tot"><span>Total spent</span><span>${money(x.t)}</span></div></div>`;
+        <h3 style="font-size:14px;margin-top:14px">Equipment rented</h3>${tbl(['Equipment', 'Qty', 'Date', 'Amount'], x.q.map(y => [esc(y.equipment_name), String(y.quantity), shortDate(dOf(y.created_at)), money2(lineIncome(y))]))}
+        <div class="tot"><span>Total spent</span><span>${money2(x.t)}</span></div></div>`;
         };
     } else if (rt === 'Returns') {
         const done = RL.filter(l => l.line_returned_at && inR(dOf(l.line_returned_at)));

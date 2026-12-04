@@ -2,7 +2,7 @@
    admin/alerts.js - the floating "Notifications" card, on every dashboard page
    One card, fixed at the top right. Collapsed it is a bell tile with a count badge (the badge colour and the tile border follow
    the most urgent tier, and the tile pulses softly while something needs action now). Hover or keyboard focus widens it;
-   a click or tap opens the panel, which lists every open item in four tiers: Act now, Coming up, Waiting for review, Can wait.
+   a click or tap opens the panel, which lists every open item in tiers: Act now, Your next step (walk-ins just recorded), Coming up, Waiting for review, Can wait.
    The items are STATE: they are worked out again from the loaded bookings, rentals, fees and stock on every check, so they stay
    until the booking, rental or fee is resolved and a reload does not lose them. "Snooze" hides one item until "Bring back"
    (kept in this page only). The "seen" set only decides when to ANNOUNCE: a new item expands the card on its own for 8 seconds
@@ -57,10 +57,11 @@ const TIMED = {
 const TIERS = [
     { id: 1, name: 'Act now', desc: 'Time has run out or a customer is waiting.' },
     { id: 2, name: 'Coming up', desc: 'Starting, ending or due about now.' },
+    { id: 5, name: 'Your next step', desc: 'What to do after a walk-in you just recorded.' },
     { id: 3, name: 'Waiting for review', desc: 'New requests and payments to approve.' },
     { id: 4, name: 'Can wait', desc: 'Unpaid fees, stock and schedule changes.' }
 ];
-const PILL = ['', 'b overdue', 'b pending', 'b confirmed', 'b'];
+const PILL = ['', 'b overdue', 'b pending', 'b confirmed', 'b', 'b confirmed'];
 const MIN = 60000;
 const CHEV = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 const BELL = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2 2 0 004 0"/></svg>';
@@ -69,7 +70,7 @@ const last = {};            // sidebar counts at the previous call
 const since = new Map();    // key -> when this page first saw an item that has no time of its own
 const seen = new Set();     // keys already announced, so the same booking / rental / end time is never announced twice
 const snoozed = new Set();  // keys the admin snoozed (this page only)
-const fold = { 1: false, 2: false, 3: false, 4: true };
+const fold = { 1: false, 2: false, 3: false, 4: true, 5: false };
 const baseTitle = document.title;
 let counts = {}, all = [], view = new Map(), lastHtml = '';
 let dock, card, trig, panel, body, peek, live, peekTimer, peekDue = false;
@@ -331,7 +332,7 @@ function collect(now, ctx) {
 
     // cancelled / rescheduled bookings noticed by this page
     events.forEach((e, k) => {
-        if (now - e.ts > EVENT_LIFE)
+        if (now - e.ts > EVENT_LIFE || (e.until && e.until()))   // a walk-in task goes away by itself once it is done
             events.delete(k);
         else
             out.push(e);
@@ -376,7 +377,7 @@ function collect(now, ctx) {
 function rowHtml(it, now) {
     return `<li class="na-row" data-k="${esc(it.key)}"><div class="na-r1"><b>${esc(it.title)}</b><span class="${PILL[it.tier]}">${esc(chipText(it, now))}</span></div>
       <p class="mut">${it.detailHtml || esc(it.detail)}</p>${it.tier === 1 && it.hint ? `<p class="na-hint">${esc(it.hint)}</p>` : ''}
-      <div class="na-r3"><button type="button" class="btn sm ${it.tier < 3 ? 'gold' : 'line'}" data-go="${esc(it.key)}" data-f="go:${esc(it.key)}">${esc(it.cta)}</button>
+      <div class="na-r3"><button type="button" class="btn sm ${it.tier < 3 || it.tier === 5 ? 'gold' : 'line'}" data-go="${esc(it.key)}" data-f="go:${esc(it.key)}">${esc(it.cta)}</button>
       <button type="button" class="na-snz" data-snz="${esc(it.key)}" data-f="snz:${esc(it.key)}" aria-label="Snooze: ${esc(it.title)}">Snooze</button></div></li>`;
 }
 
@@ -390,7 +391,7 @@ function render() {
         const list = shown.filter(i => i.tier === t.id).sort((a, b) => a.ts - b.ts);
         if (!list.length)
             return;
-        top = top || t.id;
+        top = top ? Math.min(top, t.id) : t.id;   // the most urgent tier sets the card colour (tier 5 is a to-do, not a time tier)
         html += `<section class="na-tier t${t.id}" data-fold="${fold[t.id]}"><button type="button" class="na-th" data-fold="${t.id}" data-f="fold:${t.id}" aria-expanded="${!fold[t.id]}"><h3>${t.name}</h3><span class="b">${list.length}</span>${CHEV}</button>
           <p class="mut">${t.desc}</p><ul class="na-rows">${list.map(i => rowHtml(i, now)).join('')}</ul></section>`;
     });
@@ -491,7 +492,8 @@ function announce(fresh) {
     const p = {
         key: f.key, tier: f.tier, chip: chipText(f, now),
         title: same ? (TIMED[f.kind] || KINDS[f.kind]).many(n) : f.title,
-        detail: f.detail + (n > 1 ? (same ? `, and ${n - 1} more` : ` (and ${n - 1} more new)`) : '')
+        detail: f.detail + (n > 1 ? (same ? `, and ${n - 1} more` : ` (and ${n - 1} more new)`) : ''),
+        ttl: f.ttl
     };
     live.textContent = `New: ${p.title}`;
     if (dock.dataset.open === 'true')
@@ -629,6 +631,21 @@ export function notifyConnection(ok) {
         return;
     connDown = true;
     connSince = Date.now();
+    sync();
+}
+
+/* ---- walk-in next step: after staff record an onsite booking or rental, a task appears here (and the card opens for 15 seconds)
+   telling them what to do next. It is removed on its own when the booking / rental moves on (done() returns true).
+   o = { key, ref, hl: 'booking' | 'rental', title, detail, tab, cta, done: () => boolean } ---- */
+export function notifyWalkin(o) {
+    const now = Date.now(), key = `wi:${o.key}`, prev = events.get(key);
+    const quiet = o.quiet && prev;   // quiet = only refresh the text (receipt result): no new announcement
+    events.set(key, {
+        kind: 'walkin', tier: 5, key, ann: quiet ? prev.ann : `${key}:${now}`, title: o.title, detail: o.detail, tab: o.tab, cta: o.cta,
+        ts: quiet ? prev.ts : now, ref: o.ref, hl: o.hl, ttl: 15000, until: o.done
+    });
+    if (!quiet)
+        snoozed.delete(key);
     sync();
 }
 

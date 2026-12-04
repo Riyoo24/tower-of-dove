@@ -6,7 +6,7 @@
    ===================================================================== */
 
 import { BK, RL, REV, STK, STU } from './data.js';
-import { money, num } from './helpers.js';
+import { money2, num } from './helpers.js';
 import { hbars, heatmap, vbars } from './charts.js';
 import { TODAY, esc, manilaParts, shortDate, sum } from '../shared/utils.js';
 
@@ -79,7 +79,7 @@ export function buildAnalytics(lo, hiWanted) {
         const from = days[i], to = days[Math.min(i + (weekly ? 6 : 0), days.length - 1)];
         const v = sum(revs.filter(r => r.day >= from && r.day <= to).map(r => num(r.amount)));
         const label = shortDate(from);
-        trend.push({ label, v, tip: `${weekly ? label + ' to ' + shortDate(to) : label}: ${money(v)}`, name: weekly ? `${label} to ${shortDate(to)}` : label });
+        trend.push({ label, v, tip: `${weekly ? label + ' to ' + shortDate(to) : label}: ${money2(v)}`, name: weekly ? `${label} to ${shortDate(to)}` : label });
     }
 
     /* ---- repeat customers: booked 2 or more times (all history loaded) ---- */
@@ -107,7 +107,7 @@ export function buildAnalytics(lo, hiWanted) {
 
     /* ---- KPI cards ---- */
     const k = [
-        ['Revenue', money(total), days.length ? `${money(total / days.length)} per day` : ''],
+        ['Revenue', money2(total), days.length ? `${money2(total / days.length)} per day` : ''],
         ['Hours booked', bookedHours, `${spans.length} bookings`],
         ['Studio utilisation', utilAll + '%', `of ${HOURS.length} open hours per studio per day`],
         ['Repeat-customer rate', people.length ? repeatRate + '%' : '-', `${repeat.length} of ${people.length} customers booked 2+ times`],
@@ -132,7 +132,7 @@ export function buildAnalytics(lo, hiWanted) {
       </div>`;
     const html = `
       ${days.length ? '' : '<p class="mut" style="margin-top:16px">This period has not started yet.</p>'}
-      <div style="margin-top:16px">${lineChart ? revenueCard : card('Revenue trend', vbars(trend, money), revNote)}</div>
+      <div style="margin-top:16px">${lineChart ? revenueCard : card('Revenue trend', vbars(trend, money2), revNote)}</div>
       <div style="margin-top:16px">${card('Busy times', heatmap(HOURS.map(h => (h % 12 || 12) + (h < 12 ? 'a' : 'p')), WEEK.map((d, i) => ({ label: d, cells: heat[i] }))), 'Booked room-hours by weekday and start hour. Darker means busier, so the pale cells are your gaps.')}</div>
       <div class="grid ge" style="margin-top:16px">
         ${card('Studio utilisation', hbars(util.map(u => [u.name, `${u.p}% (${u.booked} of ${u.avail} h)`, u.p])), 'Booked hours divided by open hours.')}

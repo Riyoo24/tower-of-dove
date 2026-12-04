@@ -3,7 +3,7 @@
    DB: onsite booking / rental rpc functions.
    ===================================================================== */
 
-import { BK, STK, refresh } from './data.js';
+import { BK, RL, STK, refresh } from './data.js';
 import { askConfirm, money, notifyVerified, num, run, setOpts, tlabel } from './helpers.js';
 import { sb } from '../config/supabaseClient.js';
 import { loadBusy, takenSlots } from '../shared/availability.js';
@@ -12,6 +12,7 @@ import { holdCountdown } from '../shared/holdTimer.js';
 import { browseHtml, noteHtml, paintBrowse, stockLine, suggestionBlock } from '../shared/eqBrowse.js';
 import { matchesSearch } from '../shared/eqFilter.js';
 import { changeMessage, modalToast } from '../shared/eqModal.js';
+import { notifyWalkin } from './alerts.js';
 import { STUDIOS, gcashQrUrl, loadCatalog } from '../shared/catalog.js';
 import { gcashProofHtml, initGcashProof, uploadGcashProof } from '../shared/gcashProof.js';
 import '../shared/qrZoom.js';   // tap the GCash QR to enlarge it
@@ -476,6 +477,7 @@ $('#onb').onsubmit = async e => {
     held = false;   // the database removed the hold when it saved the booking
     holdNote();
     const obGiven = m === 'Cash' ? obCash.tendered() : null;
+    const obToday = d === manilaDay(0), obDown = !$('#ob-pow').hidden && $('#ob-po').value === 'down';   // read before the form is reset
     $('#onb').reset();
     obAcc.reset();
     obProof.reset();
@@ -483,9 +485,24 @@ $('#onb').onsubmit = async e => {
     $('#ob-cash').hidden = false;   // the form is back on Cash
     $('#ob-d').value = firstDay();
     onbFree();   // the duration is empty again: the start times wait for it
+    const obRef = row && row.booking_ref ? row.booking_ref : '';
+    const obDone = () => {
+        const b = BK.find(x => x.booking_ref === obRef);
+        return !!b && (b.status !== 'Approved' || (!obToday && new Date(b.start_at).getTime() <= Date.now()));   // started, cancelled, or its day has come (then the "start time has come" alert takes over)
+    };
+    const walkinBooking = ({ receipt = '', quiet = false } = {}) => notifyWalkin({
+        quiet,
+        key: `b:${obRef}`, ref: obRef, hl: 'booking', tab: 'a-book', cta: 'Open booking', done: obDone,
+        title: `Walk-in booking ${obRef} recorded`,
+        detail: (obToday
+            ? `Confirmed and verified. NEXT: when the customer is ready, go to Bookings and press Start session.`
+            : `Confirmed and verified for ${longDate(d)}. Nothing more today.${obDown ? ' The customer pays the balance at the counter on the day.' : ''} On the day, go to Bookings and press Start session.`) + receipt
+    });
+    walkinBooking();   // right away: the refresh and the receipt email below can take a few seconds
     await refresh();
     const sent = email && row && row.booking_ref ? await sendOnsiteReceipt('booking', row.booking_ref, email, obGiven) : false;
-    toast(`Onsite booking ${row && row.booking_ref ? row.booking_ref : ''} recorded.${sent ? ' Receipt emailed.' : email ? ' The receipt email could not be sent.' : ''}`);
+    const obMail = sent ? ' Receipt emailed.' : email ? ' The receipt email could not be sent.' : '';
+    walkinBooking({ receipt: obMail, quiet: true });
 };
 
 /* ---- items chosen for this rental (several items can go in one rental, like the customer Rent page) ---- */
@@ -1041,6 +1058,22 @@ $('#onr').onsubmit = async e => {
     er('');
     const row = Array.isArray(r.data) ? r.data[0] : r.data;
     const orGiven = pm === 'Cash' && !later ? orCash.tendered() : null;
+    const rRef = row && row.rental_ref ? row.rental_ref : '';
+    // the next-step notification goes up right away: the refresh and the receipt email below can take a few seconds
+    const walkinRental = (receipt = '', quiet = false) => later
+        ? notifyWalkin({
+            quiet, key: `r:${rRef || args.p_booking_ref}`, ref: args.p_booking_ref, hl: 'booking', tab: 'a-book', cta: 'Open booking',
+            done: () => { const b = BK.find(x => x.booking_ref === args.p_booking_ref); return !!b && b.status !== 'In Progress'; },
+            title: `Walk-in rental ${rRef} saved and In Use`,
+            detail: `${money(row && row.total_amount ? num(row.total_amount) : 0)} was added to the booking's balance. NEXT: hand the equipment to the customer. When the session ends, go to Bookings and press Collect balance & complete.`
+        })
+        : notifyWalkin({
+            quiet, key: `r:${rRef}`, ref: rRef, hl: 'rental', tab: 'a-rent', cta: 'Open rental',
+            done: () => RL.some(l => l.rental_ref === rRef && l.status !== 'Approved'),   // issued, rejected or cancelled (not found yet = still open)
+            title: `Walk-in rental ${rRef} saved as Verified`,
+            detail: `NEXT: go to Rentals and press Issue when the customer takes the equipment. It also goes In Use by itself when its start time arrives.${receipt}`
+        });
+    walkinRental();
     orCart = [];
     orRelease();   // the rental is saved: free the held items
     await loadCatalog();
@@ -1055,10 +1088,10 @@ $('#onr').onsubmit = async e => {
     // an add-on without a typed address uses the address saved with its onsite booking (if any)
     if (later) {
         $('#or-lt').value = 'now';
-        return toast(`Rental ${row && row.rental_ref ? row.rental_ref : ''} saved and In Use. ${money(row && row.total_amount ? num(row.total_amount) : 0)} was added to the booking's balance. Collect it with Collect balance & complete when the session ends.`);
+        return;
     }
     const sent = row && row.rental_ref && (email || m === 'a') ? await sendOnsiteReceipt('rental', row.rental_ref, email, orGiven) : false;
-    toast(`Rental ${row && row.rental_ref ? row.rental_ref : ''} saved as Verified. It goes In Use when its start time arrives, or press Issue to start it earlier.${sent ? ' Receipt emailed.' : email ? ' The receipt email could not be sent.' : ''}`);
+    walkinRental(sent ? ' Receipt emailed.' : email ? ' The receipt email could not be sent.' : '', true);
 };
 
 /* ============================ STARTED FROM THE CALENDAR ============================
