@@ -1950,9 +1950,9 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
 }
 
 /* Book a studio: phone-only pieces. Hidden on desktop; shown where the layout stacks (max-width 1100px).
-   #cal-rooms = room switcher at the top of the booking panel, #bk-sticky = bottom bar with the Book button. */
+   #cal-rooms = room switcher at the top of the booking panel, .stickybar = bottom bar with the Book button. */
 .bk-panel .cal-rooms,
-#bk-sticky {
+.stickybar {
     display: none;
 }
 
@@ -1997,7 +1997,7 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
         color: var(--mut);
     }
 
-    #bk-sticky {
+    .stickybar {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -2012,17 +2012,17 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
         border-top: 1px solid var(--line);
     }
 
-    #bk-sticky .sb-info {
+    .stickybar .sb-info {
         display: flex;
         flex-direction: column;
         min-width: 0;
     }
 
-    #bk-sticky .sb-main {
+    .stickybar .sb-main {
         font-weight: 700;
     }
 
-    #bk-sticky .sb-sub {
+    .stickybar .sb-sub {
         font-size: 13px;
         color: var(--mut);
         white-space: nowrap;
@@ -2030,19 +2030,26 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
         text-overflow: ellipsis;
     }
 
-    #bk-sticky .btn {
+    .stickybar .btn {
         flex: 0 0 auto;
     }
 }
 
 /* Book a studio phone bar sits just above the bottom tab bar (css/mobile.css) */
 @media (max-width: 820px) {
-    #bk-sticky {
+    .stickybar {
         bottom: calc(60px + env(safe-area-inset-bottom, 0px));
         padding-bottom: 10px;
     }
 
-    body.kb-open #bk-sticky {
+    body.kb-open .stickybar {
         bottom: 0;
     }
+}
+
+/* guest tapped "Outside rent" on a phone: why it is blocked */
+#c-rent .rm-top-note {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--mut);
 }
