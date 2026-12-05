@@ -217,29 +217,6 @@
                                         <label>Items in this rental</label>
                                         <ul class="list" id="or-cart"></ul>
                                     </div>
-                                    <div id="or-lw" hidden>
-                                        <label for="or-lt">When is it paid?</label>
-                                        <select id="or-lt">
-                                            <option value="now">Paid now</option>
-                                            <option value="later">After the session (added to the balance)</option>
-                                        </select>
-                                    </div>
-                                    <div id="or-pmw">
-                                        <label for="or-pm">Payment</label>
-                                        <select id="or-pm">
-                                            <option>Cash</option>
-                                            <option>GCash</option>
-                                        </select>
-                                    </div>
-                                    <div id="or-pow" hidden>
-                                        <label for="or-po">Payment option</label>
-                                        <select id="or-po">
-                                            <option value="full">Full payment</option>
-                                            <option value="down">50% down payment (the rest at pick-up)</option>
-                                        </select>
-                                    </div>
-                                    <div id="or-cash" class="cash-box" style="grid-column:1/-1"></div>   <!-- cash tendered: drawn by js/admin/onsite.js -->
-                                    <div id="or-gw" style="grid-column:1/-1" hidden></div>   <!-- GCash QR, screenshot and reference are drawn by js/admin/onsite.js -->
                                     <div id="or-aw">
                                         <label for="or-b">Booking</label>
                                         <select id="or-b"></select>
@@ -253,7 +230,9 @@
                                         <label for="or-em">Email for the receipt</label>
                                         <input id="or-em" type="email" aria-required="true" inputmode="email" autocomplete="off" maxlength="254" placeholder="name@gmail.com">
                                     </div>
-                                    <div id="or-tw" hidden>
+                                    <div id="or-tw" style="grid-column:1/-1" hidden>
+                                        <div class="fg2">
+                                        <div>
                                         <label for="or-t">ID type</label>
                                         <select id="or-t">
                                             <option>Driver's license</option>
@@ -263,6 +242,23 @@
                                             <option>Postal ID</option>
                                             <option>School ID</option>
                                         </select>
+                                        </div>
+                                        <div>
+                                        <label for="or-vf">Attach valid ID <span class="req" aria-hidden="true">*</span></label>
+                                        <div class="idpick">
+                                            <input id="or-vf" type="file" accept="image/*,.pdf" aria-required="true">
+                                            <label for="or-vf" class="idpick-btn">Choose file</label>
+                                            <span class="idpick-name" id="or-vf-label">Clear photo or PDF, front side</span>
+                                        </div>
+                                        </div>
+                                        </div>
+                                        <div class="idprev" id="or-vf-prev" hidden>
+                                            <img id="or-vf-img" alt="Preview of the valid ID" hidden>
+                                            <div class="pdfic" id="or-vf-pdf" hidden>PDF</div>
+                                            <span class="nm" id="or-vf-name"></span>
+                                            <button type="button" class="btn line sm" id="or-vf-view">View ID</button>
+                                            <button type="button" class="btn line sm" id="or-vf-clear">Remove</button>
+                                        </div>
                                     </div>
                                     <div id="or-rw" hidden>
                                         <div class="fg2">
@@ -287,11 +283,30 @@
                                         </div>
                                         <p class="mut" id="or-dur" style="margin-top:6px"></p>
                                     </div>
+                                    <div id="or-lw" hidden>
+                                        <label for="or-lt">When is it paid?</label>
+                                        <select id="or-lt">
+                                            <option value="now">Paid now</option>
+                                            <option value="later">After the session (added to the balance)</option>
+                                        </select>
+                                    </div>
+                                    <div id="or-pmw">
+                                        <label for="or-pm">Payment</label>
+                                        <select id="or-pm">
+                                            <option>Cash</option>
+                                            <option>GCash</option>
+                                        </select>
+                                    </div>
+                                    <div id="or-pow" hidden>
+                                        <label for="or-po">Payment option</label>
+                                        <select id="or-po">
+                                            <option value="full">Full payment</option>
+                                            <option value="down">50% down payment (the rest at pick-up)</option>
+                                        </select>
+                                    </div>
+                                    <div id="or-cash" class="cash-box" style="grid-column:1/-1"></div>   <!-- cash tendered: drawn by js/admin/onsite.js -->
+                                    <div id="or-gw" style="grid-column:1/-1" hidden></div>   <!-- GCash QR, screenshot and reference are drawn by js/admin/onsite.js -->
                                 </div>
-                                <label id="or-cw" hidden>
-                                    <input type="checkbox" id="or-id" style="width:auto">
-                                    I checked a valid ID in person
-                                </label>
                                 <div class="tot"><span>Total payment</span> <span id="or-tot"></span></div>
                                 <p class="mut" id="or-hold" style="margin:6px 0" hidden></p>   <!-- "Held by Staff" note + idle countdown: drawn by js/admin/onsite.js -->
                                 <div class="alert" id="or-e" hidden></div>

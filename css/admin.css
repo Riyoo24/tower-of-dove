@@ -3735,3 +3735,75 @@ body[data-role="admin"] #mb-user:active .tn-av {
         position: static;
     }
 }
+/* Onsite outside rental: the valid ID picker is drawn as a field (taller than the select so the Choose file button has room).
+   The real file input stays in the page (hidden) so the form, keyboard and the label click all keep working. */
+#onr .idpick {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 48px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    border: 1px solid var(--field-bd);
+    border-radius: 8px;
+    background: var(--field);
+}
+
+#onr .idpick:focus-within {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+#onr #or-vf {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    overflow: hidden;
+}
+
+#onr .idpick-btn {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    height: 34px;
+    margin: 0;
+    padding: 0 16px;
+    border: 1px solid var(--btn-bd);
+    border-radius: 7px;
+    background: var(--btn);
+    color: var(--btn-fg);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#onr .idpick-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    color: var(--mut);
+}
+
+#onr .idpick-name.has-file {
+    color: var(--ink);
+}
+
+@media (max-width: 760px) {
+    #onr .idpick {
+        height: 48px;
+    }
+}
+
+/* the ID type select is the same height as the picker beside it */
+#onr #or-t {
+    height: 48px;
+    min-height: 48px;
+}

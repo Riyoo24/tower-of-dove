@@ -267,7 +267,15 @@ const canSwap = g => ['Pending', 'Approved'].includes(g.status) && g.lines.some(
 const payVerifiedPending = g => g.status === 'Pending' && PAY.some(p => p.reference === g.ref && p.status === 'Verified');
 
 /* The choices of a rental's Actions menu. The primary action (Verify, Issue, Process return) comes first. */
+/* Cancel rental: like Cancel booking, for a rental that is not issued yet. The equipment is released and the payment is not refunded. */
+const canCancelRn = g => ['Pending', 'Approved'].includes(g.status);
+
 function rnMenuItems(g) {
+    const items = rnMenuItemsBase(g);
+    return canCancelRn(g) ? [...items, { act: 'rn-cx', id: g.ref, label: 'Cancel rental', danger: true }] : items;
+}
+
+function rnMenuItemsBase(g) {
     const item = (act, label) => ({ act, id: g.ref, label });
     const open = openOffersOfRental(g.ref);
     /* Pending, payment not verified: only Verify (a fake booking gets no swap).
@@ -477,6 +485,26 @@ CONFIRM['rn-reject-go'] = ref => ({
     ok: 'Yes, reject',
     danger: true
 });
+
+CONFIRM['rn-cx'] = ref => {
+    const g = groups().find(x => x.ref === ref);
+    const paid = PAY.some(p => p.reference === ref && p.status === 'Verified') || (g && g.lines.some(l => num(l.down_payment) > 0) && g.status === 'Approved');
+    return {
+        title: 'Cancel this rental?',
+        message: `${rnWho(ref)} will be cancelled and its equipment will be released for other customers. This action cannot be undone.`,
+        warn: paid ? 'Please note: the payment received is non-refundable and will not be returned to the customer.' : '',
+        ok: 'Yes, cancel rental',
+        cancel: 'No, keep it',
+        danger: true
+    };
+};
+
+ACT['rn-cx'] = async ref => {
+    if (await run(sb.rpc('cancel_rental', { p_rental_ref: ref }))) {
+        await loadCatalog();
+        afterAction(`${ref} cancelled. The equipment is released.`);
+    }
+};
 
 ACT['rn-ok'] = ref => setRental(ref, 'Approved');
 

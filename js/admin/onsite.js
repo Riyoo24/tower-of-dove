@@ -45,6 +45,7 @@ const nowMins = () => {
 const todayOpen = () => nowMins() < CLOSE_HOUR * 60;
 const firstDay = () => manilaDay(todayOpen() ? 0 : 1);
 const isPast = (date, hour) => date === manilaDay(0) && hour * 60 < nowMins();   // that hour already started or passed
+const MAX_OUTSIDE_HOURS = 48;   // an outside rental can be kept for 2 days at most (same as the customer's rental form)
 const nextDay = d => new Date(new Date(d + 'T00:00:00Z').getTime() + 864e5).toISOString().slice(0, 10);
 const pastDateMsg = () => todayOpen() ? 'Past dates can\'t be selected. The earliest date is today.' : 'The studio is closed for today (9:00 PM). The earliest date is tomorrow.';
 
@@ -133,6 +134,52 @@ function gcashBlock(p) {
 }
 const obProof = gcashBlock('ob');
 const orProof = gcashBlock('or');
+
+/* ---- Valid ID picture of an outside rental (same as the customer's rental form). Saved in the private rental-ids bucket;
+   its path is stored on the rental, so it shows in the rental's Details and in the customer's own rental. ---- */
+let orIdUrl = null;
+const orIdFile = () => $('#or-vf').files[0];
+const orIdIsPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+
+function orIdPreview() {
+    const f = orIdFile();
+    if (orIdUrl) {
+        URL.revokeObjectURL(orIdUrl);
+        orIdUrl = null;
+    }
+    $('#or-vf-prev').hidden = !f;
+    $('#or-vf-label').textContent = f ? f.name : 'Clear photo or PDF, front side';
+    $('#or-vf-label').classList.toggle('has-file', !!f);
+    if (!f) {
+        $('#or-vf-img').removeAttribute('src');
+        return;
+    }
+    orIdUrl = URL.createObjectURL(f);
+    const pdf = orIdIsPdf(f);
+    $('#or-vf-img').hidden = pdf;
+    $('#or-vf-pdf').hidden = !pdf;
+    for (const el of [$('#or-vf-img'), $('#or-vf-view')]) {
+        el.dataset.title = 'Customer ID photo';
+        if (pdf)
+            delete el.dataset.viewPhoto;   // no photo viewer for a PDF (its View button opens a new tab)
+        else
+            el.dataset.viewPhoto = orIdUrl;   // the shared photo viewer (shared/imageViewer.js) opens it
+    }
+    if (!pdf)
+        $('#or-vf-img').src = orIdUrl;
+    $('#or-vf-name').textContent = f.name;
+}
+
+$('#or-vf').addEventListener('change', orIdPreview);
+$('#or-vf-clear').addEventListener('click', () => {
+    $('#or-vf').value = '';
+    orIdPreview();
+});
+$('#or-vf-view').addEventListener('click', () => {
+    const f = orIdFile();
+    if (f && orIdUrl && orIdIsPdf(f))
+        window.open(orIdUrl, '_blank', 'noopener');   // a PDF opens in a new tab; a picture opens in the photo viewer
+});
 
 /* ---- Registered account picker ----
    Staff search a registered account (supabase/102_onsite_customer_account.sql, staff_search_accounts). When one is chosen,
@@ -673,7 +720,7 @@ function orForm() {
     ['or-aw'].forEach(x => {
         $('#' + x).hidden = m !== 'a';
     });
-    ['or-accw', 'or-ow', 'or-rw', 'or-tw', 'or-cw', 'or-emw'].forEach(x => {   // or-emw: the receipt email is asked for outside rentals only (an add-on uses its booking's email)
+    ['or-accw', 'or-ow', 'or-rw', 'or-tw', 'or-emw'].forEach(x => {   // or-emw: the receipt email is asked for outside rentals only (an add-on uses its booking's email)
         $('#' + x).hidden = m !== 'o';
     });
     $('#or-gw').hidden = $('#or-pm').value !== 'GCash';
@@ -724,7 +771,17 @@ function syncRentalTimes(notify) {
     $('#or-r').min = sd;
     if (!$('#or-r').value || $('#or-r').value < sd)
         $('#or-r').value = sd;
-    const st = +$('#or-st').value, retBad = rd => h => isPast(rd, h) || (rd === sd && h <= st);
+    // same 2-day limit as the customer's rental form: the return date is at most 2 days after the pick-up date ...
+    const latest = nextDay(nextDay(sd));
+    $('#or-r').max = latest;
+    if ($('#or-r').value > latest)
+        $('#or-r').value = latest;
+    // ... and on that last day, not later than the pick-up hour (48 hours exactly)
+    const st = +$('#or-st').value, pickupMs = new Date(manilaTS(sd, st)).getTime();
+    const overLimit = (rd, h) => new Date(manilaTS(rd, h)).getTime() - pickupMs > MAX_OUTSIDE_HOURS * 36e5;
+    if ($('#or-rt').value && overLimit($('#or-r').value, +$('#or-rt').value))
+        $('#or-rt').value = String(st);   // the latest allowed return time
+    const retBad = rd => h => isPast(rd, h) || (rd === sd && h <= st) || overLimit(rd, h);
     mark($('#or-rt'), retBad($('#or-r').value));
     if (!$('#or-rt').value) {
         // pick-up at the last hour: the return moves to the next day
@@ -1013,10 +1070,15 @@ $('#onr').onsubmit = async e => {
         }
         if (!ret || onsiteHours() === null)
             return er('The return must be after the start.');
+        if (onsiteHours() > MAX_OUTSIDE_HOURS)
+            return er(`Outside rentals can be kept for 2 days (${MAX_OUTSIDE_HOURS} hours) at most. Choose a return time within ${MAX_OUTSIDE_HOURS} hours of the pick-up.`);
         if (isPast(ret, +$('#or-rt').value))
             return er('That return time has already passed.');
-        if (!$('#or-id').checked)
-            return er('Confirm that you checked a valid ID.');
+        const idMsg = check.file(orIdFile(), 'Attach a picture of the valid ID.');
+        if (idMsg) {
+            $('#or-vf').focus();
+            return er(idMsg);
+        }
         [args.p_first_name, args.p_last_name] = nameParts(n);
         if (orAcc.id()) {
             args.p_customer_id = orAcc.id();   // record it on the chosen account (supabase/102)
@@ -1052,6 +1114,16 @@ $('#onr').onsubmit = async e => {
         if (up.error)
             return er('Could not upload the GCash screenshot: ' + up.error.message);
     }
+    if (m !== 'a') {
+        // the ID picture goes up first; the rental stores only its path
+        const idFile = orIdFile();
+        const ext = ((idFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')) || 'jpg';
+        const idPath = `${crypto.randomUUID()}/${Date.now()}.${ext}`;
+        const idUp = await sb.storage.from('rental-ids').upload(idPath, idFile, { contentType: idFile.type });
+        if (idUp.error)
+            return er('Could not upload the ID: ' + idUp.error.message);
+        args.p_id_image_path = idPath;
+    }
     const r = await run(sb.rpc('staff_create_onsite_rental', args));
     if (!r)
         return er('Could not record the rental. See the message above.');
@@ -1078,6 +1150,7 @@ $('#onr').onsubmit = async e => {
     orRelease();   // the rental is saved: free the held items
     await loadCatalog();
     $('#onr').reset();
+    orIdPreview();
     orAcc.reset();
     orProof.reset();
     orCash.reset();

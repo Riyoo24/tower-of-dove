@@ -299,7 +299,7 @@ function rentalMenuItems(o) {
     const offer = offersFor(o.rentalRef)[0];
     if (offer)
         items.unshift({ act: 'choose', label: 'Choose replacement item' });   // staff offered other items instead of the one booked
-    if (['Pending', 'Approved'].includes(o.rawStatus))
+    if (isMember() && ['Pending', 'Approved'].includes(o.rawStatus))   // guests cancel through the studio
         items.push({ act: 'cancel', label: o.type === 'out' ? 'Cancel rental' : 'Cancel add-on', danger: true });
     return items;
 }
@@ -417,6 +417,14 @@ function pickReturn(o) {
     return { pick: same ? clockOf(first.pickup) : o.when, ret: same ? clockOf(first.returnAt) : o.ret };
 }
 
+/* The red Cancel button of a rental row (same as a booking's): shown while the rental is Pending or Approved, locked inside the 24-hour cut-off. */
+function cancelRentalBtn(o) {
+    if (!isMember() || !['Pending', 'Approved'].includes(o.rawStatus))
+        return '';
+    const locked = rentalLocked(o.lines[0]);
+    return `<button type="button" class="mc-ghost mc-danger${locked ? ' is-locked' : ''}" data-ract="cancel" data-ref="${esc(o.rentalRef)}"${locked ? ` aria-disabled="true" title="${esc(rentalCutoffMsg(o.lines[0]))}"` : ''}>Cancel</button>`;
+}
+
 function rentalRow(o) {
     const first = o.lines[0], when = pickReturn(o);
     const notes = [whyRejected(o.status, o.reason)];
@@ -433,7 +441,7 @@ function rentalRow(o) {
             ${cleaned.length ? `<div class="mc-note">${cleaned.join('<br>')}</div>` : ''}
         </div>
         <div class="mc-state">${rentalPill(o)}${swapChip(o.rentalRef)}<span class="mc-pay">${esc(rentalTotalText(o))}</span></div>
-        <div class="mc-acts"><button type="button" class="mc-ghost" data-ract="details" data-ref="${esc(o.rentalRef)}">Details</button>${moreButton('data-rmenu', o.rentalRef)}</div>
+        <div class="mc-acts"><button type="button" class="mc-ghost" data-ract="details" data-ref="${esc(o.rentalRef)}">Details</button>${cancelRentalBtn(o)}${moreButton('data-rmenu', o.rentalRef)}</div>
     </article>`;
 }
 
@@ -501,6 +509,7 @@ function rentalsSide(orders) {
                 <li><b>1</b><span>Bring the valid ID you sent with the rental.</span></li>
                 <li><b>2</b><span>Staff take before photos at pick-up. You can view them here.</span></li>
                 <li><b>3</b><span>Return on time to avoid late fees.</span></li>
+                <li><b>4</b><span>Cancel up to 24 hours before pick-up. The gear is released. Payments are not refunded if a rental is cancelled.</span></li>
             </ul>
         </div>
         <div class="mc-card">
@@ -1043,10 +1052,10 @@ function confirmCancelRental(ref) {
     const out = o.type === 'out';
     showDialog(`
     <h2>Cancel ${esc(o.ref)}?</h2>
-    <p class="mut">${itemSummary(o.lines, true)}</p>
+    <p class="mut">${itemSummary(o.lines, true)}. The equipment is released for other customers.</p>
     <p class="mut" style="margin-top:8px">${out
             ? `Your ${paidFullOrder(o) ? 'full payment' : '50% down payment'} of <b>${peso(o.lines[0].down)}</b> is <b>non-refundable</b> once the rental is cancelled.`
-            : `The add-on equipment is removed from your booking. Your studio booking stays as it is.${o.lines[0].down > 0 ? ` The ${peso(o.lines[0].down)} you paid for it is non-refundable.` : ''}`}</p>
+            : `The add-on equipment is removed from your booking. Your studio booking stays as it is.${o.lines[0].down > 0 ? ` The ${peso(o.lines[0].down)} you paid for it is <b>non-refundable</b>.` : ''}`}</p>
     <div class="acts">
       <button class="btn line" data-close>Keep rental</button>
       <button class="btn bad" id="do-cancel-r">Cancel rental</button>
