@@ -396,6 +396,9 @@ async function findGuestBooking() {
     } else if (!['Pending', 'Approved', 'In Progress'].includes(data.status)) {
         info.className = 'bad-text';
         info.textContent = `${data.booking_ref} is ${data.status.toLowerCase()}, so equipment can't be added to it.`;
+    } else if (data.status !== 'In Progress' && Date.parse(data.end_at) <= Date.now()) {
+        info.className = 'bad-text';
+        info.textContent = `${data.booking_ref} has already ended, so equipment can't be added to it.`;
     } else {
         const a = manilaParts(data.start_at), z = manilaParts(data.end_at);
         attachBooking = { ref: data.booking_ref, phone, studio: data.studio, startAt: data.start_at, endAt: data.end_at, started: data.status === 'In Progress' || new Date(data.start_at) <= new Date(), running: data.status === 'In Progress' };
@@ -429,7 +432,8 @@ export function renderGuestPicker() {
     const known = new Map(BOOKINGS.filter(b => b.mine).map(b => [b.ref, b]));
     const usable = guestBookings()
         .filter(b => b && b.ref && /^09\d{9}$/.test(String(b.phone || '')))
-        .filter(b => !known.has(b.ref) || OPEN_BK.includes(known.get(b.ref).status));
+        .filter(b => !known.has(b.ref) || (OPEN_BK.includes(known.get(b.ref).status)
+            && (known.get(b.ref).status === 'Active' || !known.get(b.ref).endAt || Date.parse(known.get(b.ref).endAt) > Date.now())));
     $('#lb-saved').hidden = !usable.length;
     if (!usable.length) {
         $('#lb-pick').innerHTML = '';
@@ -729,7 +733,7 @@ export function syncAddonPayOption() {
 
 /* Bookings an add-on can be attached to: upcoming and not cancelled. */
 export function renderAttachOptions() {
-    const usable = BOOKINGS.filter(b => b.mine && b.date >= TODAY && ['Pending', 'Confirmed', 'Active'].includes(b.status));
+    const usable = BOOKINGS.filter(b => b.mine && b.date >= TODAY && ['Pending', 'Confirmed', 'Active'].includes(b.status) && (b.status === 'Active' || !b.endAt || Date.parse(b.endAt) > Date.now()));
     $('#lb').innerHTML = usable.length
         ? usable.map(b => `<option value="${b.ref}">${b.ref} - Studio ${b.studio}, ${b.date === TODAY ? 'today' : shortDate(b.date)} ${b.start}</option>`).join('')
         : '<option value="">No upcoming booking. Book a studio first.</option>';
