@@ -55,6 +55,7 @@
         <link rel="stylesheet" href="../css/adminNav.css">
         <link rel="stylesheet" href="../css/adminMobile.css">
         <link rel="stylesheet" href="../css/sessions.css">
+        <link rel="stylesheet" href="../css/onsite.css">
         <link rel="stylesheet" href="../css/print.css" media="print">
         <script src="../js/shared/modalTop.js"></script>
     </head>
@@ -126,163 +127,93 @@
                     <section id="a-onb" class="pg">
                         <h1>Onsite booking</h1>
                         <p class="sub">Record a walk-in studio booking paid at the counter. It is confirmed and verified right away.</p>
-                        <div class="grid onsite-form-layout">
-                            <form class="card" id="onb" novalidate>
-                                <div class="fg onsite-form-fields">
-                                    <div id="ob-acc" class="acc-pick"></div>   <!-- registered-account search: drawn by js/admin/onsite.js -->
-                                    <div>
-                                        <label for="ob-n">Customer name <span class="req" aria-hidden="true">*</span></label>
-                                        <input id="ob-n" data-letters required aria-required="true">
+                        <form class="wi" id="onb" novalidate>
+                            <div class="wi-main">
+                                <section class="card wi-sec">
+                                    <h3>Customer</h3>
+                                    <div class="wi-acc acc-pick" id="ob-acc"></div>   <!-- registered-account search: drawn by js/admin/onsite.js -->
+                                    <div class="wi-row c3">
+                                        <div>
+                                            <label for="ob-n">Customer name <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="ob-n" data-letters required aria-required="true" autocomplete="off">
+                                        </div>
+                                        <div>
+                                            <label for="ob-p">Phone <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="ob-p" type="tel" data-phone inputmode="tel" autocomplete="off" maxlength="15" placeholder="e.g. 0917 123 4567" required aria-required="true">
+                                        </div>
+                                        <div>
+                                            <label for="ob-em">Email for the receipt</label>
+                                            <input id="ob-em" type="email" aria-required="true" inputmode="email" autocomplete="off" maxlength="254" placeholder="name@gmail.com">
+                                        </div>
                                     </div>
-                                    <div>
-                                        <label for="ob-p">Phone <span class="req" aria-hidden="true">*</span></label>
-                                        <input id="ob-p" type="tel" data-phone inputmode="tel" autocomplete="off" maxlength="15" placeholder="e.g. 0917 123 4567" required aria-required="true">
+                                </section>
+                                <section class="card wi-sec">
+                                    <h3>Studio and time</h3>
+                                    <label id="ob-sl">Studio</label>
+                                    <div class="wi-tiles" id="ob-studios" role="radiogroup" aria-labelledby="ob-sl"></div>
+                                    <!-- the page's values: studio number in the list, length in hours, first hour. Written by js/admin/onsite.js -->
+                                    <input type="hidden" id="ob-s" value="0">
+                                    <input type="hidden" id="ob-h" value="">
+                                    <input type="hidden" id="ob-t" value="">
+                                    <div class="wi-row c2" style="margin-top:4px">
+                                        <div>
+                                            <label for="ob-d">Date</label>
+                                            <input id="ob-d" type="date">
+                                        </div>
+                                        <div>
+                                            <label for="ob-len">Length</label>
+                                            <output id="ob-len" class="wi-len">Pick a start and end time</output>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <label for="ob-em">Email for the receipt</label>
-                                        <input id="ob-em" type="email" aria-required="true" inputmode="email" autocomplete="off" maxlength="254" placeholder="name@gmail.com">
+                                    <label id="ob-tl">Choose your time</label>
+                                    <div class="bk-pick" id="ob-steps" aria-live="polite"></div>
+                                    <div class="slots" id="ob-slots" role="group" aria-labelledby="ob-tl"></div>
+                                    <p class="wi-hold" id="ob-hold" hidden></p>   <!-- "Held by Staff" note + idle countdown: drawn by js/admin/onsite.js -->
+                                </section>
+                            </div>
+                            <aside class="card wi-bill" aria-label="Payment">
+                                <h3>Payment</h3>
+                                <ul class="wi-lines" id="ob-lines" data-roll></ul>
+                                <div class="tot"><span>Total payment</span> <span id="ob-tot">-</span></div>
+                                <p class="mut wi-split" id="ob-split" data-roll hidden></p>
+                                <div class="wi-pm">
+                                    <div class="wi-seg" id="ob-pm" role="radiogroup" aria-label="Payment method">
+                                        <button type="button" role="radio" aria-checked="true" data-v="Cash">Cash</button>
+                                        <button type="button" role="radio" aria-checked="false" data-v="GCash">GCash</button>
                                     </div>
-                                    <div>
-                                        <label for="ob-s">Studio</label>
-                                        <select id="ob-s"></select>
-                                    </div>
-                                    <div>
-                                        <label for="ob-d">Date</label>
-                                        <input id="ob-d" type="date">
-                                    </div>
-                                    <div>
-                                        <label for="ob-h">Duration</label>
-                                        <select id="ob-h">
-                                            <option value="" selected disabled>Choose duration</option>
-                                            <option value="1">1 hour</option>
-                                            <option value="2">2 hours</option>
-                                            <option value="3">3 hours</option>
-                                            <option value="4">4 hours</option>
-                                            <option value="5">5 hours</option>
-                                            <option value="6">6 hours</option>
-                                            <option value="7">7 hours</option>
-                                            <option value="8">8 hours</option>
-                                            <option value="9">9 hours</option>
-                                            <option value="10">10 hours</option>
-                                            <option value="11">11 hours</option>
-                                            <option value="12">12 hours</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label for="ob-t">Start time (free only)</label>
-                                        <select id="ob-t"></select>
-                                    </div>
-                                    <div>
-                                        <label for="ob-m">Payment</label>
-                                        <select id="ob-m">
-                                            <option>Cash</option>
-                                            <option>GCash</option>
-                                        </select>
-                                    </div>
-                                    <div id="ob-pow" hidden>
-                                        <label for="ob-po">Payment option</label>
-                                        <select id="ob-po">
-                                            <option value="full">Full payment</option>
-                                            <option value="down">50% down payment (the rest at the studio)</option>
-                                        </select>
-                                    </div>
-                                    <div id="ob-cash" class="cash-box" style="grid-column:1/-1"></div>   <!-- cash tendered: drawn by js/admin/onsite.js -->
-                                    <div id="ob-gw" style="grid-column:1/-1" hidden></div>   <!-- GCash QR, screenshot and reference are drawn by js/admin/onsite.js -->
+                                    <input type="hidden" id="ob-m" value="Cash">
                                 </div>
-                                <div class="tot"><span>Total payment</span> <span id="ob-tot"></span></div>
-                                <p class="mut" id="ob-hold" style="margin:6px 0" hidden></p>
+                                <div id="ob-pow" hidden>
+                                    <label for="ob-po">Payment option</label>
+                                    <select id="ob-po">
+                                        <option value="full">Full payment</option>
+                                        <option value="down">50% down payment (the rest at the studio)</option>
+                                    </select>
+                                </div>
+                                <div id="ob-cash" class="cash-box"></div>   <!-- cash tendered: drawn by js/admin/onsite.js -->
+                                <div id="ob-gw" hidden></div>   <!-- GCash QR, screenshot and reference are drawn by js/admin/onsite.js -->
                                 <div class="alert" id="ob-e" hidden></div>
                                 <button class="btn gold full">Record booking</button>
-                            </form>
-                        </div>
+                            </aside>
+                        </form>
                     </section>
                     <section id="a-onr" class="pg">
                         <h1>Onsite rental</h1>
                         <p class="sub">Record equipment rented in person. Items are issued immediately and stock updates.</p>
-                        <div class="grid onsite-form-layout">
-                            <form class="card" id="onr" novalidate>
-                                <div class="fg onsite-form-fields">
-                                    <div>
-                                        <label for="or-m">Rent type</label>
-                                        <select id="or-m">
-                                            <option value="a">Add-on to a studio booking</option>
-                                            <option value="o">Outside rent</option>
-                                        </select>
+                        <form class="wi" id="onr" novalidate>
+                            <div class="wi-main">
+                                <div class="wi-type">
+                                    <div class="wi-seg sm" id="or-mseg" role="radiogroup" aria-label="Rent type">
+                                        <button type="button" role="radio" aria-checked="true" data-v="a"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Add-on to a booking</span></button>
+                                        <button type="button" role="radio" aria-checked="false" data-v="o"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span>Outside rent</span></button>
                                     </div>
-                                    <div id="or-browsew">
-                                        <label>Equipment</label>
-                                        <button type="button" class="btn line full" id="or-browse">Browse equipment</button>
-                                    </div>
-                                    <div id="or-cartw">
-                                        <label>Items in this rental</label>
-                                        <ul class="list" id="or-cart"></ul>
-                                    </div>
-                                    <div id="or-aw">
-                                        <label for="or-b">Booking</label>
-                                        <select id="or-b"></select>
-                                    </div>
-                                    <div id="or-accw" class="acc-pick" hidden></div>   <!-- registered-account search (outside rent): drawn by js/admin/onsite.js -->
-                                    <div id="or-ow" hidden>
-                                        <label for="or-n">Customer name <span class="req" aria-hidden="true">*</span></label>
-                                        <input id="or-n" data-letters required aria-required="true">
-                                    </div>
-                                    <div id="or-emw" hidden>
-                                        <label for="or-em">Email for the receipt</label>
-                                        <input id="or-em" type="email" aria-required="true" inputmode="email" autocomplete="off" maxlength="254" placeholder="name@gmail.com">
-                                    </div>
-                                    <div id="or-tw" style="grid-column:1/-1" hidden>
-                                        <div class="fg2">
-                                        <div>
-                                        <label for="or-t">ID type</label>
-                                        <select id="or-t">
-                                            <option>Driver's license</option>
-                                            <option>Passport</option>
-                                            <option>UMID</option>
-                                            <option>National ID (PhilSys)</option>
-                                            <option>Postal ID</option>
-                                            <option>School ID</option>
-                                        </select>
-                                        </div>
-                                        <div>
-                                        <label for="or-vf">Attach valid ID <span class="req" aria-hidden="true">*</span></label>
-                                        <div class="idpick">
-                                            <input id="or-vf" type="file" accept="image/*,.pdf" aria-required="true">
-                                            <label for="or-vf" class="idpick-btn">Choose file</label>
-                                            <span class="idpick-name" id="or-vf-label">Clear photo or PDF, front side</span>
-                                        </div>
-                                        </div>
-                                        </div>
-                                        <div class="idprev" id="or-vf-prev" hidden>
-                                            <img id="or-vf-img" alt="Preview of the valid ID" hidden>
-                                            <div class="pdfic" id="or-vf-pdf" hidden>PDF</div>
-                                            <span class="nm" id="or-vf-name"></span>
-                                            <button type="button" class="btn line sm" id="or-vf-view">View ID</button>
-                                            <button type="button" class="btn line sm" id="or-vf-clear">Remove</button>
-                                        </div>
-                                    </div>
-                                    <div id="or-rw" hidden>
-                                        <div class="fg2">
-                                            <div>
-                                                <label for="or-sd">Start date</label>
-                                                <input id="or-sd" type="date">
-                                            </div>
-                                            <div>
-                                                <label for="or-st">Start time</label>
-                                                <select id="or-st"></select>
-                                            </div>
-                                        </div>
-                                        <div class="fg2">
-                                            <div>
-                                                <label for="or-r">Return date</label>
-                                                <input id="or-r" type="date">
-                                            </div>
-                                            <div>
-                                                <label for="or-rt">Return time</label>
-                                                <select id="or-rt"></select>
-                                            </div>
-                                        </div>
-                                        <p class="mut" id="or-dur" style="margin-top:6px"></p>
-                                    </div>
+                                    <input type="hidden" id="or-m" value="a">
+                                    <p class="mut" id="or-hint"></p>
+                                </div>
+                                <section class="card wi-sec" id="or-aw">
+                                    <h3>Booking</h3>
+                                    <label for="or-b" class="sr">Booking</label>
+                                    <select id="or-b"></select>
                                     <div id="or-lw" hidden>
                                         <label for="or-lt">When is it paid?</label>
                                         <select id="or-lt">
@@ -290,29 +221,105 @@
                                             <option value="later">After the session (added to the balance)</option>
                                         </select>
                                     </div>
-                                    <div id="or-pmw">
-                                        <label for="or-pm">Payment</label>
-                                        <select id="or-pm">
-                                            <option>Cash</option>
-                                            <option>GCash</option>
-                                        </select>
+                                </section>
+                                <section class="card wi-sec" id="or-ow" hidden>
+                                    <h3>Customer</h3>
+                                    <div class="wi-acc acc-pick" id="or-accw"></div>   <!-- registered-account search (outside rent): drawn by js/admin/onsite.js -->
+                                    <div class="wi-row c2">
+                                        <div>
+                                            <label for="or-n">Customer name <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="or-n" data-letters required aria-required="true" autocomplete="off">
+                                        </div>
+                                        <div id="or-emw">
+                                            <label for="or-em">Email for the receipt</label>
+                                            <input id="or-em" type="email" aria-required="true" inputmode="email" autocomplete="off" maxlength="254" placeholder="name@gmail.com">
+                                        </div>
                                     </div>
-                                    <div id="or-pow" hidden>
-                                        <label for="or-po">Payment option</label>
-                                        <select id="or-po">
-                                            <option value="full">Full payment</option>
-                                            <option value="down">50% down payment (the rest at pick-up)</option>
-                                        </select>
+                                    <div class="wi-row c2" id="or-tw">
+                                        <div>
+                                            <label for="or-t">ID type</label>
+                                            <select id="or-t">
+                                                <option>Driver's license</option>
+                                                <option>Passport</option>
+                                                <option>UMID</option>
+                                                <option>National ID (PhilSys)</option>
+                                                <option>Postal ID</option>
+                                                <option>School ID</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="or-vf">Attach valid ID <span class="req" aria-hidden="true">*</span></label>
+                                            <div class="idpick">
+                                                <input id="or-vf" type="file" accept="image/*,.pdf" aria-required="true">
+                                                <label for="or-vf" class="idpick-btn">Choose file</label>
+                                                <span class="idpick-name" id="or-vf-label">Clear photo or PDF, front side</span>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div id="or-cash" class="cash-box" style="grid-column:1/-1"></div>   <!-- cash tendered: drawn by js/admin/onsite.js -->
-                                    <div id="or-gw" style="grid-column:1/-1" hidden></div>   <!-- GCash QR, screenshot and reference are drawn by js/admin/onsite.js -->
+                                    <div class="idprev" id="or-vf-prev" hidden>
+                                        <img id="or-vf-img" alt="Preview of the valid ID" hidden>
+                                        <div class="pdfic" id="or-vf-pdf" hidden>PDF</div>
+                                        <span class="nm" id="or-vf-name"></span>
+                                        <button type="button" class="btn line sm" id="or-vf-view">View ID</button>
+                                        <button type="button" class="btn line sm" id="or-vf-clear">Remove</button>
+                                    </div>
+                                </section>
+                                <section class="card wi-sec" id="or-rw" hidden>
+                                    <h3>Pick-up and return</h3>
+                                    <div class="wi-row c4">
+                                        <div>
+                                            <label for="or-sd">Start date</label>
+                                            <input id="or-sd" type="date">
+                                        </div>
+                                        <div>
+                                            <label for="or-st">Start time</label>
+                                            <select id="or-st"></select>
+                                        </div>
+                                        <div>
+                                            <label for="or-r">Return date</label>
+                                            <input id="or-r" type="date">
+                                        </div>
+                                        <div>
+                                            <label for="or-rt">Return time</label>
+                                            <select id="or-rt"></select>
+                                        </div>
+                                    </div>
+                                    <p class="mut" id="or-dur" style="margin-top:8px"></p>
+                                </section>
+                                <section class="card wi-sec wi-eqs">
+                                    <div class="wi-eqh"><h3>Equipment</h3><span class="mut" id="or-eqn">Nothing selected yet</span></div>
+                                    <p class="mut" id="or-eqp" style="margin:2px 0 0;font-size:13.5px"></p>
+                                    <div class="wi-find"><input type="search" id="or-q" placeholder="Search equipment" autocomplete="off" aria-label="Search equipment"></div>
+                                    <div class="tabs wi-cats" id="or-cats" role="group" aria-label="Category"></div>
+                                    <div class="wi-eqbox"><ul class="wi-eq" id="or-eq"></ul></div>
+                                </section>
+                            </div>
+                            <aside class="card wi-bill" aria-label="Payment">
+                                <h3>Payment</h3>
+                                <ul class="wi-lines" id="or-cart" data-roll></ul>
+                                <div class="tot"><span>Total payment</span> <span id="or-tot">-</span></div>
+                                <p class="mut wi-split" id="or-split" data-roll hidden></p>
+                                <p class="wi-hold" id="or-hold" hidden></p>   <!-- "Held by Staff" note + idle countdown: drawn by js/admin/onsite.js -->
+                                <div class="wi-pm" id="or-pmw">
+                                    <div class="wi-seg" id="or-pseg" role="radiogroup" aria-label="Payment method">
+                                        <button type="button" role="radio" aria-checked="true" data-v="Cash">Cash</button>
+                                        <button type="button" role="radio" aria-checked="false" data-v="GCash">GCash</button>
+                                    </div>
+                                    <input type="hidden" id="or-pm" value="Cash">
                                 </div>
-                                <div class="tot"><span>Total payment</span> <span id="or-tot"></span></div>
-                                <p class="mut" id="or-hold" style="margin:6px 0" hidden></p>   <!-- "Held by Staff" note + idle countdown: drawn by js/admin/onsite.js -->
+                                <div id="or-pow" hidden>
+                                    <label for="or-po">Payment option</label>
+                                    <select id="or-po">
+                                        <option value="full">Full payment</option>
+                                        <option value="down">50% down payment (the rest at pick-up)</option>
+                                    </select>
+                                </div>
+                                <div id="or-cash" class="cash-box"></div>   <!-- cash tendered: drawn by js/admin/onsite.js -->
+                                <div id="or-gw" hidden></div>   <!-- GCash QR, screenshot and reference are drawn by js/admin/onsite.js -->
                                 <div class="alert" id="or-e" hidden></div>
                                 <button class="btn gold full">Record rental</button>
-                            </form>
-                        </div>
+                            </aside>
+                        </form>
                     </section>
                     <section id="a-book" class="pg">
                         <h1>Bookings</h1>
@@ -559,7 +566,6 @@
         <dialog class="dlg" id="rdlg" aria-label="Rental request"></dialog>
         <dialog class="dlg verify" id="vdr" aria-label="Verify transaction"></dialog>
         <dialog class="dlg" id="eqdlg" aria-label="Equipment form"></dialog>
-        <dialog class="dlg wide" id="eqprev" aria-label="Add equipment"></dialog>
         <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
         <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
         <!-- Safety net: if the dashboard has not finished loading after 15 seconds (a script or the first data request stalled,

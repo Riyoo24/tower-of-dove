@@ -9,9 +9,7 @@ import { sb } from '../config/supabaseClient.js';
 import { loadBusy, takenSlots } from '../shared/availability.js';
 import { HOLD_TOKEN, holdEquipment, holdOnsiteSlots, releaseHold } from '../shared/holds.js';
 import { holdCountdown } from '../shared/holdTimer.js';
-import { browseHtml, noteHtml, paintBrowse, stockLine, suggestionBlock } from '../shared/eqBrowse.js';
 import { matchesSearch } from '../shared/eqFilter.js';
-import { changeMessage, modalToast } from '../shared/eqModal.js';
 import { notifyWalkin } from './alerts.js';
 import { STUDIOS, gcashQrUrl, loadCatalog } from '../shared/catalog.js';
 import { gcashProofHtml, initGcashProof, uploadGcashProof } from '../shared/gcashProof.js';
@@ -59,7 +57,7 @@ function cashBox(box, getDue) {
     box.innerHTML = `<label for="${id}-t">Amount tendered (cash given) <span class="req" aria-hidden="true">*</span></label>
       <div class="money-in"><span aria-hidden="true">\u20B1</span><input type="text" id="${id}-t" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="${id}-c"></div>
       <div class="quick-cash" role="group" aria-label="Quick cash amounts"><button type="button" class="chip" data-quick="exact">Exact</button>${[200, 500, 1000].map(q => `<button type="button" class="chip" data-quick="${q}">\u20B1${q.toLocaleString('en-US')}</button>`).join('')}</div>
-      <div class="bal-calc" id="${id}-c" role="status" aria-live="polite"></div>`;
+      <div class="bal-calc" id="${id}-c" role="status" aria-live="polite" data-roll></div>`;   // data-roll: the amounts count up (shared/rollup.js)
     const input = box.querySelector('input'), calc = box.querySelector('.bal-calc');
     const tendered = () => {
         const v = input.value.replace(/,/g, '');
@@ -114,9 +112,9 @@ let obCash = null, orCash = null;
    The studio's GCash QR, "Attach GCash Screenshot" (the 13-digit reference number is read from the picture by OCR and
    filled in, staff can still correct it) and the reference number box. p = 'ob' (onsite booking) or 'or' (onsite rental). */
 function gcashBlock(p) {
-    $(`#${p}-gw`).innerHTML = `<div class="gq">
-      <img id="${p}-qr" alt="GCash QR code to scan" hidden>
-      <p class="mut" id="${p}-qn">Ask the customer to scan this QR code with GCash and pay the Total payment shown below.</p>
+    $(`#${p}-gw`).innerHTML = `<div class="gq wi-gq">
+      <img class="wi-qr" id="${p}-qr" alt="GCash QR code to scan" hidden>
+      <p class="mut" id="${p}-qn">Ask the customer to scan this QR code with GCash and pay the Total payment shown above.</p>
     </div>
     ${gcashProofHtml(p)}
     <label for="${p}-g">GCash reference number <span class="req" aria-hidden="true">*</span></label>
@@ -281,8 +279,114 @@ const nameParts = n => {
     return [first, rest.join(' ')];
 };
 
+/* ---- studio tiles and the two-click time picker (same as the approved prototype) ----
+   The page keeps three plain values in hidden inputs: ob-s (studio number in the list), ob-t (first hour, 0 = 10:00 AM) and
+   ob-h (length in hours). The tiles and the time grid only draw them and write them back, so the hold, the total and the save
+   below work from the same values as before. pick = { t: start index, e: end index }; 12 = 10:00 PM, the closing time (an end only). */
+const pick = { t: null, e: null };
+const tm = i => SLOTS[i] || '10:00 PM';
+const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+const studioOff = s => ['Maintenance', 'Unavailable'].includes(s.status);
+const taken = () => takenSlots(+$('#ob-s').value, $('#ob-d').value);
+const freeSlot = i => i < SLOTS.length && !taken().has(i) && !isPast($('#ob-d').value, 10 + i);
+const canEnd = j => pick.t !== null && j > pick.t && j <= SLOTS.length && Array.from({ length: j - pick.t }, (_, k) => !taken().has(pick.t + k)).every(Boolean);
+
+function writePick() {
+    $('#ob-t').value = pick.t === null ? '' : String(pick.t);
+    $('#ob-h').value = pick.t !== null && pick.e !== null ? String(pick.e - pick.t) : '';
+}
+
+function setPick(t, e = null) {
+    pick.t = t;
+    pick.e = e;
+    writePick();
+}
+
+function drawStudios() {
+    const cur = +$('#ob-s').value;
+    $('#ob-studios').innerHTML = STUDIOS.map((s, i) => `<button type="button" class="wi-tile" role="radio" aria-checked="${i === cur}" data-i="${i}" ${studioOff(s) ? 'disabled' : ''}><b>Studio ${esc(s.id)}</b><small>${studioOff(s) ? esc(s.status) : peso(s.rate) + '/hr'}</small></button>`).join('');
+}
+
+function drawSlots() {
+    const d = $('#ob-d').value, s = STUDIOS[+$('#ob-s').value];
+    if (pick.t !== null && !freeSlot(pick.t))
+        setPick(null);
+    if (pick.e !== null && !canEnd(pick.e))
+        setPick(pick.t);
+    const t = pick.t, hasS = t !== null, picking = hasS && pick.e === null, complete = hasS && pick.e !== null, rate = s ? s.rate : 0;
+    const tip = (x, k) => ` data-tip="${esc(x)}"${k ? ` data-tip-kind="${k}"` : ''}`;
+    $('#ob-slots').innerHTML = Array.from({ length: SLOTS.length + 1 }, (_, i) => {
+        const closing = i === SLOTS.length, label = tm(i);
+        const ok = !d ? false : picking ? (i === t || (i < t ? freeSlot(i) : canEnd(i))) : (closing ? false : freeSlot(i));
+        const isS = hasS && i === t, isE = complete && i === pick.e, mid = complete && i > t && i < pick.e;
+        let tp = '';
+        if (isS)
+            tp = tip(picking ? 'Start time. Now click an end time' : 'Start time');
+        else if (isE)
+            tp = tip('End time');
+        else if (picking && ok && i > t)
+            tp = tip(`End at ${label} (${plural(i - t, 'hr')}, ${peso((i - t) * rate)})`);
+        else if (!ok && !closing && d && taken().has(i))
+            tp = tip('This time is already booked. Please choose another time.', 'mute');
+        else if (!ok && !closing && d && isPast(d, 10 + i))
+            tp = tip('This time has passed. Please choose a later time.', 'mute');
+        else if (!ok && picking && i > t)
+            tp = tip('Part of that session is already booked. Choose an earlier end time.', 'mute');
+        const cls = [closing ? 'closing' : '', isS ? 'sel' : '', isE ? 'end' : '', mid ? 'mid' : '', picking && ok && i > t ? 'endok' : ''].filter(Boolean).join(' ');
+        return `<button type="button" data-i="${i}" class="${cls}" ${ok ? '' : 'disabled'}${tp}>${label}${closing ? '<span class="cl">Closing time \u00B7 end only</span>' : ''}${complete && i >= t && i < pick.e && !closing ? '<span class="ln" aria-hidden="true"></span>' : ''}</button>`;
+    }).join('');
+    $('#ob-steps').innerHTML = `<span class="pk-steps" aria-hidden="true"><span class="pk-s${picking || complete ? ' done' : ' on'}"><b>${picking || complete ? '&#10003;' : '1'}</b>Start</span><span class="pk-line"></span><span class="pk-s${picking ? ' on' : complete ? ' done' : ''}"><b>${complete ? '&#10003;' : '2'}</b>End</span></span><span class="pk-txt">${picking
+        ? '<strong>Now click your end time.</strong> It can be any highlighted time. Click an earlier time to start over.'
+        : !hasS ? '<strong>Click your start time, then click your end time.</strong> Nothing is chosen for you. The length and price are worked out from the two times.'
+            : `<strong>Your time is set: ${tm(t)} to ${tm(pick.e)} (${plural(pick.e - t, 'hour')}).</strong> To change it, click a new start time and then a new end time.`}</span>`;
+    writePick();
+}
+
+/* the Cash / GCash switch and the rent type switch show the value of their hidden input */
+const segSet = (seg, v) => seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.v === v)));
+function bindSeg(seg, input) {
+    seg.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b || b.dataset.v === input.value)
+            return;
+        input.value = b.dataset.v;
+        segSet(seg, input.value);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+}
+bindSeg($('#ob-pm'), $('#ob-m'));
+bindSeg($('#or-mseg'), $('#or-m'));
+bindSeg($('#or-pseg'), $('#or-pm'));
+
+/* The Total payment figure. shared/rollup.js counts a figure from its old amount to the new one, but not from the "-" shown while
+   nothing is chosen. So the first amount starts from \u20B10 and counts up (the \u20B10 is replaced on the next frame, never seen). */
+function setTotal(el, text) {
+    el.__want = text;
+    if (el.textContent === '-' && text !== '-') {
+        el.textContent = '\u20B10';
+        requestAnimationFrame(() => {
+            el.textContent = el.__want;
+        });
+    }
+    else
+        el.textContent = text;
+}
+
+/* a short list of what is being paid for, in the Payment panel */
+const lineRows = (el, rows) => {
+    el.innerHTML = rows.length
+        ? rows.map(r => `<li><span>${r[0]}${r[2] ? `<small>${r[2]}</small>` : ''}</span><span>${r[1]}</span></li>`).join('')
+        : '<li class="none">Nothing added yet.</li>';
+};
+
 export function renderForms() {
-    setOpts($('#ob-s'), STUDIOS.map((s, i) => ['Maintenance', 'Unavailable'].includes(s.status) ? '' : `<option value="${i}">Studio ${esc(s.id)}, ${money(s.rate)}/hr</option>`).join(''));
+    // the studio list can change (a studio under maintenance): keep a bookable one selected
+    const cur = STUDIOS[+$('#ob-s').value];
+    if (!cur || studioOff(cur)) {
+        const i = STUDIOS.findIndex(s => !studioOff(s));
+        $('#ob-s').value = String(i < 0 ? 0 : i);
+    }
+    drawStudios();
     $('#ob-d').min = firstDay();
     if (!$('#ob-d').value || $('#ob-d').value < firstDay())
         $('#ob-d').value = firstDay();   // after 9 PM the default becomes tomorrow
@@ -310,7 +414,7 @@ function holdNote() {
 
 async function onbHold() {
     const si = +$('#ob-s').value, d = $('#ob-d').value, h = +$('#ob-h').value, t = $('#ob-t').value;
-    if (!onbOn() || !STUDIOS[si] || !d || t === '') {
+    if (!onbOn() || !STUDIOS[si] || !d || t === '' || !h) {   // a hold needs both the start and the end time
         return onbRelease();
     }
     const ok = await holdOnsiteSlots(si, d, +t, h);
@@ -359,61 +463,94 @@ window.addEventListener('hashchange', () => {
 /* "Total payment". A booking for a later day can take a 50% down payment (the rest is collected at the studio),
    so the payment option box only appears for a date after today. */
 function onbTot() {
-    const si = +$('#ob-s').value, h = +$('#ob-h').value, d = $('#ob-d').value;
-    if (!STUDIOS[si])
+    const si = +$('#ob-s').value, h = +$('#ob-h').value, d = $('#ob-d').value, s = STUDIOS[si];
+    if (!s)
         return;
-    const total = h ? STUDIOS[si].rate * h : 0, later = !!d && d > manilaDay(0);
+    const total = h ? s.rate * h : 0, later = !!d && d > manilaDay(0);
     $('#ob-pow').hidden = !later;
     if (!later)
         $('#ob-po').value = 'full';
-    const now = Math.round(total * 50) / 100;
-    $('#ob-tot').textContent = !h ? '-' : later && $('#ob-po').value === 'down' ? `${money(now)} now, ${money(total - now)} at the studio (total ${money(total)})` : money(total);
-    obDue = later && $('#ob-po').value === 'down' ? now : total;
+    const half = later && $('#ob-po').value === 'down', now = Math.round(total * 50) / 100;
+    obDue = half ? now : total;
+    const t = +$('#ob-t').value, n = $('#ob-n').value.trim();
+    $('#ob-len').textContent = h ? plural(h, 'hour') : pick.t !== null ? 'Pick an end time' : 'Pick a start and end time';
+    lineRows($('#ob-lines'), h ? [
+        [`Studio ${esc(s.id)}`, peso(total), `${plural(h, 'hr')} at ${peso(s.rate)}/hr`],
+        [new Date(d + 'T00:00').toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' }), '', `${tm(t)} to ${tm(t + h)}`],
+        ...(n ? [[esc(n), '', $('#ob-acc .acc-chip:not([hidden])') ? 'Registered account' : 'Walk-in guest']] : [])
+    ] : []);
+    setTotal($('#ob-tot'), h ? money(total) : '-');
+    const sp = $('#ob-split');
+    sp.hidden = !half || !h;
+    if (half)
+        sp.textContent = `${money(now)} now, ${money(total - now)} at the studio`;
     if (obCash)
         obCash.sync();
 }
 $('#ob-po').addEventListener('change', onbTot);
+$('#ob-n').addEventListener('input', onbTot);
 obCash = cashBox($('#ob-cash'), () => obDue);
 
-async function onbFree(takeHold = false) {
-    const si = +$('#ob-s').value, d = $('#ob-d').value, h = +$('#ob-h').value;
+/* Cash or GCash: show the matching payment block */
+function onbPayBlocks() {
     $('#ob-gw').hidden = $('#ob-m').value !== 'GCash';
     $('#ob-cash').hidden = $('#ob-m').value !== 'Cash';
+}
+
+async function onbFree(takeHold = false) {
+    const si = +$('#ob-s').value, d = $('#ob-d').value;
+    onbPayBlocks();
     if (!STUDIOS[si] || !d) {
-        $('#ob-t').innerHTML = '<option value="">No free time</option>';
-        return;
-    }
-    if (!h) {   // no duration chosen yet: nothing to list, nothing to hold
-        $('#ob-t').innerHTML = '<option value="">Choose a duration first</option>';
+        setPick(null);
+        $('#ob-slots').innerHTML = '';
         onbTot();
-        if (held)
-            onbRelease();
         return;
     }
     await loadBusy(si, d, d);
-    const taken = takenSlots(si, d);
-    const free = SLOTS.map((_, i) => i).filter(i => i + h <= SLOTS.length && !isPast(d, 10 + i) && Array.from({ length: h }, (_, j) => !taken.has(i + j)).every(Boolean));
-    const cur = $('#ob-t').value;
-    $('#ob-t').innerHTML = free.length ? free.map(i => `<option value="${i}">${SLOTS[i]}</option>`).join('') : '<option value="">No free time</option>';
-    if (free.map(String).includes(cur))
-        $('#ob-t').value = cur;
+    drawSlots();   // drops a start or end time that is no longer free for this studio and date
     onbTot();
-    $('#ob-gw').hidden = $('#ob-m').value !== 'GCash';
-    $('#ob-cash').hidden = $('#ob-m').value !== 'Cash';
+    onbPayBlocks();
     if (takeHold)
         await onbHold();
-    else if (held && $('#ob-t').value === '')
+    else if (held && $('#ob-h').value === '')
         onbRelease();
 }
 
-['ob-s', 'ob-d', 'ob-h', 'ob-m'].forEach(x => $('#' + x).addEventListener('change', () => {
+['ob-s', 'ob-d'].forEach(x => $('#' + x).addEventListener('change', () => {
     if (x === 'ob-d' && $('#ob-d').value < firstDay()) {
         $('#ob-d').value = firstDay();
         toast(pastDateMsg());
     }
     onbFree(true);
 }));
-$('#ob-t').addEventListener('change', onbHold);
+$('#ob-m').addEventListener('change', () => {
+    onbPayBlocks();
+    obCash.sync();
+});
+$('#ob-studios').addEventListener('click', e => {
+    const b = e.target.closest('.wi-tile');
+    if (!b || b.disabled)
+        return;
+    $('#ob-s').value = b.dataset.i;
+    $('#ob-studios').querySelectorAll('.wi-tile').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+    onbFree(true);
+});
+/* first click = start, second click = end (any later highlighted time); clicking an earlier time starts over */
+$('#ob-slots').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled)
+        return;
+    const i = +b.dataset.i;
+    if (pick.t !== null && pick.e === null && canEnd(i))
+        pick.e = i;
+    else {
+        pick.t = i;
+        pick.e = null;
+    }
+    drawSlots();
+    onbTot();
+    onbHold();   // held only once both times are chosen; with one missing it lets go of the hold
+});
 
 /* The receipt email of the onsite forms. Saves the address on the new onsite booking / rental and asks the
    send-receipt Edge Function (the same "verified" email staff already send) to email the customer.
@@ -461,10 +598,10 @@ $('#onb').onsubmit = async e => {
         onbFree();
         return er(pastDateMsg());
     }
-    if (!h) {
-        $('#ob-h').focus();
-        return er('Choose how long the booking is (duration).');
-    }
+    if (pick.t === null)
+        return er('Pick a start time.');
+    if (pick.e === null)
+        return er('Pick an end time.');
     if (t === '')
         return er('No free time for that studio and date.');
     if (isPast(d, 10 + +t)) {
@@ -493,7 +630,7 @@ $('#onb').onsubmit = async e => {
     }
     const yes = await askConfirm({
         title: 'Record this onsite booking?',
-        message: `${n}${obAcc.id() ? ' (registered account)' : ''}, Studio ${STUDIOS[si].id}, ${longDate(d)}, ${SLOTS[+t]} for ${h} hour${h > 1 ? 's' : ''}. Received now: ${$('#ob-tot').textContent}, paid by ${m}${m === 'Cash' ? ` (cash given ${peso(obCash.tendered())}, change ${peso(obCash.tendered() - obDue)})` : ''}.${email ? ` The receipt is emailed to ${email}.` : ''}`,
+        message: `${n}${obAcc.id() ? ' (registered account)' : ''}, Studio ${STUDIOS[si].id}, ${longDate(d)}, ${SLOTS[+t]} for ${h} hour${h > 1 ? 's' : ''}. Received now: ${money(obDue)}, paid by ${m}${m === 'Cash' ? ` (cash given ${peso(obCash.tendered())}, change ${peso(obCash.tendered() - obDue)})` : ''}.${email ? ` The receipt is emailed to ${email}.` : ''}`,
         ok: 'Yes, record booking'
     });
     if (!yes)
@@ -526,12 +663,15 @@ $('#onb').onsubmit = async e => {
     const obGiven = m === 'Cash' ? obCash.tendered() : null;
     const obToday = d === manilaDay(0), obDown = !$('#ob-pow').hidden && $('#ob-po').value === 'down';   // read before the form is reset
     $('#onb').reset();
+    $('#ob-m').value = 'Cash';   // the form is back on Cash (a hidden field is not cleared by reset)
+    segSet($('#ob-pm'), 'Cash');
+    setPick(null);
     obAcc.reset();
     obProof.reset();
     obCash.reset();
-    $('#ob-cash').hidden = false;   // the form is back on Cash
+    $('#ob-cash').hidden = false;
     $('#ob-d').value = firstDay();
-    onbFree();   // the duration is empty again: the start times wait for it
+    onbFree();   // no time is chosen again: the grid waits for a start and an end time
     const obRef = row && row.booking_ref ? row.booking_ref : '';
     const obDone = () => {
         const b = BK.find(x => x.booking_ref === obRef);
@@ -701,32 +841,34 @@ async function refreshOnsiteStock() {
         return e && offered(e, m) ? { ...x, quantity: Math.min(x.quantity, availOf(e)) } : null;
     }).filter(x => x && x.quantity >= 1);
     if (asked && !orCart.length)
-        toast('That item is no longer free for those hours. Press Browse equipment to pick another.');
+        toast('That item is no longer free for those hours. Pick another item.');
     orTot();
-    if (eqPrev.open)
-        drawBrowse();
+    drawEq();
 }
 
 const offered = (e, m) => (m === 'a' ? e.allow_addon : e.allow_outside) && e.stock_status !== 'Unavailable';
 
+/* a booking in the "Booking" list: reference and customer name only */
+const bookingLabel = b => `${b.booking_ref}, ${b.customer_name}`;
+
 function orForm() {
     const m = $('#or-m').value;
+    segSet($('#or-mseg'), m);
+    segSet($('#or-pseg'), $('#or-pm').value);
     // drop cart items that can no longer be rented (stock changed, or no longer offered for this kind of rent)
     orCart = orCart.map(x => {
         const e = STK.find(y => y.equipment_id === x.equipment_id);
         return e && offered(e, m) ? { ...x, quantity: Math.min(x.quantity, availOf(e)) } : null;
     }).filter(x => x && x.quantity >= 1);
 
-    ['or-aw'].forEach(x => {
-        $('#' + x).hidden = m !== 'a';
-    });
-    ['or-accw', 'or-ow', 'or-rw', 'or-tw', 'or-emw'].forEach(x => {   // or-emw: the receipt email is asked for outside rentals only (an add-on uses its booking's email)
+    $('#or-aw').hidden = m !== 'a';
+    ['or-ow', 'or-rw'].forEach(x => {   // the customer card (with the receipt email, asked for outside rentals only: an add-on uses its booking's email) and pick-up / return
         $('#' + x).hidden = m !== 'o';
     });
+    $('#or-hint').textContent = m === 'o' ? 'Gear leaves the studio. Priced per day.' : 'Gear stays in the studio room. Priced per session.';
     $('#or-gw').hidden = $('#or-pm').value !== 'GCash';
     $('#or-cash').hidden = $('#or-pm').value !== 'Cash';
-    setOpts($('#or-b'), BK.filter(b => ['Approved', 'In Progress'].includes(b.status)).map(b => `<option value="${b.booking_ref}">${b.booking_ref}, ${esc(b.customer_name)}</option>`).join('')
-        || '<option value="">No confirmed bookings</option>');
+    setOpts($('#or-b'), '<option value="">Choose a booking</option>' + BK.filter(b => ['Approved', 'In Progress'].includes(b.status)).map(b => `<option value="${esc(b.booking_ref)}">${esc(bookingLabel(b))}</option>`).join(''));
     // start and return choices (studio hours)
     const opt = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => `<option value="${from + i}">${tlabel(from + i)}</option>`).join('');
     if (!$('#or-st').options.length) {
@@ -744,6 +886,7 @@ function orForm() {
     }
     syncRentalTimes();
     orTot();
+    drawEq();
     refreshOnsiteStock();
 }
 
@@ -814,6 +957,8 @@ function orLaterSync() {
     $('#or-cash').hidden = later || $('#or-pm').value !== 'Cash';
 }
 
+let orTotal = 0;   // the whole price of the list (what the confirm message and the Payment panel show)
+
 function orTot() {
     orHoldSoon();
     orLaterSync();
@@ -823,159 +968,92 @@ function orTot() {
     if (m === 'o' && $('#or-dur'))
         $('#or-dur').textContent = len === null ? 'The return must be after the start.' : len < 8 ? `${len} hours. The 8-hour base price applies.` : `${len} hours billed${len > 8 ? ' (8 hours base + extra hours)' : ''}.`;
     let total = 0;
-    const lines = orCart.map(x => {
+    const rows = orCart.map(x => {
         const e = STK.find(y => y.equipment_id === x.equipment_id);
         const line = num(m === 'a' ? e.add_on_rate : e.outside_rate) * x.quantity * (m === 'o' ? hrs / 8 : 1);
         total += line;
-        const label = m === 'o' ? `${esc(e.name)} x ${x.quantity} (${hrs} hrs)` : `${esc(e.name)} x ${x.quantity}`;
-        return `<li><span>${label} <button type="button" class="lk" data-rm="${x.equipment_id}" aria-label="Remove ${esc(e.name)}">Remove</button></span><span>${money(line)}</span></li>`;
+        return [`${esc(e.name)} \u00D7 ${x.quantity}`, money(line), m === 'o' ? `${hrs} hrs` : 'per session'];
     });
-    $('#or-cart').innerHTML = lines.join('') || '<li><span class="mut">Nothing added yet</span><span></span></li>';
+    lineRows($('#or-cart'), rows);
+    const items = orCart.reduce((a, x) => a + x.quantity, 0);
+    $('#or-eqn').textContent = items ? `${items} item${items > 1 ? 's' : ''} selected` : 'Nothing selected yet';
     // outside rental picked up on a later day: the customer can pay 50% now and the rest at pick-up
     const later = m === 'o' && !!$('#or-sd').value && $('#or-sd').value > manilaDay(0);
     $('#or-pow').hidden = !later;
     if (!later)
         $('#or-po').value = 'full';
-    const half = later && $('#or-po').value === 'down';
-    orDue = orLater() ? 0 : half ? Math.round(total * 50) / 100 : total;
+    const half = later && $('#or-po').value === 'down', now = Math.round(total * 50) / 100;
+    orTotal = total;
+    orDue = orLater() ? 0 : half ? now : total;
     if (orCash)
         orCash.sync();
-    $('#or-tot').textContent = orLater() ? `${money(0)} now, ${money(total)} added to the booking's balance (paid when the session ends)` : half ? `${money(Math.round(total * 50) / 100)} now, ${money(total - Math.round(total * 50) / 100)} at pick-up (total ${money(total)})` : money(total);
+    setTotal($('#or-tot'), total ? money(total) : '-');
+    const sp = $('#or-split');
+    sp.hidden = !(orLater() || half) || !total;
+    sp.textContent = orLater() ? `${money(0)} now, ${money(total)} added to the booking's balance (paid when the session ends)` : `${money(now)} now, ${money(total - now)} at pick-up`;
     return total;
 }
 
 orCash = cashBox($('#or-cash'), () => orDue);
 
-$('#or-cart').addEventListener('click', e => {
-    const rm = e.target.closest('[data-rm]');
-    if (!rm)
-        return;
-    orCart = orCart.filter(x => x.equipment_id !== +rm.dataset.rm);
-    orTot();
-});
-
-/* ---- Browse equipment window (same layout as the customer's "Add equipment to your booking" window) ----
-   Filter by category, see the photo and description, pick a quantity for each item you want. */
-const eqPrev = $('#eqprev');
-
+/* ---- Equipment cards (on the page, like the approved prototype): category chips, search, a photo card per item with + / - ---- */
 let eqCat = 'All';
-let eqQuery = '';   // text typed in the window's search box (cleared each time the window opens)
+let eqQuery = '';   // text typed in the search box
 
-/* The window is drawn by shared/eqBrowse.js, the same layout the customer's booking window uses. */
-const eqItem = (e, m) => ({
-    id: e.equipment_id,
-    name: e.name,
-    category: e.category_name,
-    desc: e.description,
-    img: e.image,
-    price: money(num(m === 'a' ? e.add_on_rate : e.outside_rate))
-});
+/* the card's picture: the item's photo, or a plain placeholder when it has none */
+const noPhoto = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1218"/><stop offset="1" stop-color="#17171B"/></linearGradient></defs><rect width="160" height="120" fill="url(#g)"/><g fill="none" stroke="#E23B4E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M126 36L80 12 34 36v48l46 24 46-24z"/><path d="M34 36l46 24 46-24M80 60v48"/></g></svg>');
 
-/* the studio of the booking the add-on is for (used for "Frequently added with Studio X") */
-function bookingStudio() {
-    if ($('#or-m').value !== 'a')
-        return null;
-    const b = BK.find(x => x.booking_ref === $('#or-b').value);
-    const letter = b ? String(b.studio_name || '').replace(/^studio\s*/i, '') : '';
-    return STUDIOS.find(s => s.id === letter) || null;
-}
+/* what the search looks at: name, category and description (shared/eqFilter.js) */
+const eqItem = e => ({ name: e.name, category: e.category_name, desc: e.description });
 
-function drawBrowse() {
-    const m = $('#or-m').value;
+function drawEq() {
+    const m = $('#or-m').value, o = m === 'o';
     const all = STK.filter(e => offered(e, m));
-    const list = all.filter(e => availOf(e) > 0);
-    const hidden = winAvail ? all.length - list.length : 0;
-    const cats = ['All', ...new Set(list.map(e => e.category_name).filter(Boolean))];
+    const cats = ['All', ...new Set(all.map(e => e.category_name).filter(Boolean))];
     if (!cats.includes(eqCat))
         eqCat = 'All';
-    const shown = list.filter(e => (eqCat === 'All' || e.category_name === eqCat) && matchesSearch(eqItem(e, m), eqQuery));
-    const unit = m === 'a' ? 'per session' : 'per 8 hours, then 1/8 per extra hour';
-    const chosen = orCart.map(x => STK.find(y => y.equipment_id === x.equipment_id)).filter(Boolean).map(e => eqItem(e, m));
-    const st = bookingStudio();
-    paintBrowse(eqPrev, browseHtml({
-        title: 'Add equipment to the rental',
-        intro: m === 'a' ? 'Used inside the studio during the customer\'s session.' : 'Taken out of the studio by the customer.',
-        note: noteHtml(winErr ? 'error' : winAvail ? 'hours' : 'today', {
-            forWhat: 'the rental hours',
-            hidden,
-            tail: winErr ? 'The system checks again when you save.' : 'Availability is checked again when you save.'
-        }),
-        query: eqQuery,
-        cats,
-        cat: eqCat,
-        cards: shown.map(e => ({
-            ...eqItem(e, m),
-            unit,
-            qty: inCart(e.equipment_id),
-            max: Math.min(availOf(e), 10),
-            inLabel: 'In the rental',
-            stockText: stockLine(availOf(e), !!winAvail, Math.max(0, availOf(e) - inCart(e.equipment_id)))
-        })),
-        sugg: suggestionBlock({
-            studio: st,
-            chosen,
-            pool: list.filter(e => !inCart(e.equipment_id)).map(e => eqItem(e, m)),
-            query: eqQuery,
-            unit: m === 'a' ? 'per session' : 'per 8 hours'
-        }),
-        selRows: orCart.map(x => {
-            const e = STK.find(y => y.equipment_id === x.equipment_id);
-            return e ? { id: e.equipment_id, name: e.name, qty: x.quantity, price: money(num(m === 'a' ? e.add_on_rate : e.outside_rate) * x.quantity) } : null;
-        }).filter(Boolean),
-        selTitle: 'Added to the rental'
-    }), q => {
-        eqQuery = q;
-        drawBrowse();
-    });
+    $('#or-cats').innerHTML = cats.map(c => `<button type="button" class="${eqCat === c ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+    $('#or-eqp').textContent = (o ? 'Taken out of the studio by the customer. Prices are per 8 hours, then 1/8 per extra hour.' : 'Stays in the studio room. Prices are per session.')
+        + (winErr ? ' We couldn\'t check availability for the rental hours, so the numbers are today\'s stock. The system checks again when you save.'
+            : winAvail ? ' Free counts are for the rental hours. Availability is checked again when you save.' : ' Free counts are today\'s stock until the hours are set.');
+    const shown = all.filter(e => (eqCat === 'All' || e.category_name === eqCat) && matchesSearch(eqItem(e), eqQuery));
+    $('#or-eq').innerHTML = shown.map(e => {
+        const n = inCart(e.equipment_id), max = Math.min(availOf(e), 10), free = Math.max(0, availOf(e) - n), price = num(o ? e.outside_rate : e.add_on_rate);
+        return `<li class="${n ? 'has' : ''}"><img src="${e.image ? esc(e.image) : noPhoto}" alt="" loading="lazy"><div class="wi-eqb"><small class="wi-cat">${esc(e.category_name || '')}</small><b>${esc(e.name)}</b><p>${esc(e.description || '')}</p><small class="mut">${free} free${winAvail ? ' for these hours' : ''}, ${e.total_quantity} in stock</small></div><div class="wi-eqf"><span><b>${money(price)}</b> <small class="mut">${o ? 'per 8 hours' : 'per session'}</small></span><span class="wi-qty"><button type="button" data-id="${e.equipment_id}" data-d="-1" aria-label="Remove one ${esc(e.name)}" ${n ? '' : 'disabled'}>\u2212</button><output>${n}</output><button type="button" data-id="${e.equipment_id}" data-d="1" aria-label="Add one ${esc(e.name)}" ${n >= max ? 'disabled' : ''}>+</button></span></div></li>`;
+    }).join('') || '<li class="wi-empty" style="grid-column:1/-1">No equipment matches. Clear the search or pick another category.</li>';
 }
 
-$('#or-browse').addEventListener('click', () => {
-    eqCat = 'All';
-    eqQuery = '';
-    drawBrowse();
-    eqPrev.showModal();
-});
-
-eqPrev.addEventListener('click', e => {
-    const cat = e.target.closest('[data-cat]');
-    if (cat) {
-        eqCat = cat.dataset.cat;
-        drawBrowse();
-    }
-    else if (e.target === eqPrev || e.target.closest('[data-close]'))
-        eqPrev.close();
-});
-
-/* + / - on a card, and "Remove" in the Added list: change the quantity, redraw, and say what happened */
+/* + / - on a card: change the quantity and redraw the list, the total and the cards */
 function changeQty(id, delta) {
     const eq = STK.find(y => y.equipment_id === id);
     if (!eq)
         return;
-    const before = inCart(id), q = Math.max(0, Math.min(Math.min(availOf(eq), 10), delta === null ? 0 : before + delta));
+    const before = inCart(id), q = Math.max(0, Math.min(Math.min(availOf(eq), 10), before + delta));
     orCart = orCart.filter(x => x.equipment_id !== id);
     if (q > 0)
         orCart.push({ equipment_id: id, quantity: q });
     $('#or-e').hidden = true;
-    orTot();      // the list and the total behind the window update right away
-    const sc = eqPrev.querySelector('.in'), top = sc ? sc.scrollTop : 0;
-    drawBrowse();
-    if (sc) eqPrev.querySelector('.in').scrollTop = top;
-    const msg = changeMessage(eq.name, before, q);
-    if (msg)
-        modalToast(msg[0], msg[1]);
+    orTot();
+    drawEq();
+    $(`#or-eq [data-id="${id}"][data-d="${delta}"]`)?.focus();
 }
 
-eqPrev.addEventListener('click', e => {
-    const rm = e.target.closest('[data-sel-rm]');
-    if (rm)
-        return changeQty(+rm.dataset.selRm, null);
-    const sg = e.target.closest('[data-sadd]');   // a suggestion's "+ Add" adds one
-    if (sg)
-        return changeQty(+sg.dataset.sadd, 1);
-    const b = e.target.closest('[data-qstep]');
+$('#or-q').addEventListener('input', e => {
+    eqQuery = e.target.value.trim();
+    drawEq();
+});
+$('#or-cats').addEventListener('click', e => {
+    const b = e.target.closest('button[data-c]');
+    if (!b)
+        return;
+    eqCat = b.dataset.c;
+    drawEq();
+});
+$('#or-eq').addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]');
     if (!b || b.disabled)
         return;
-    changeQty(+b.dataset.id, +b.dataset.qstep);
+    changeQty(+b.dataset.id, +b.dataset.d);
 });
 
 ['or-m', 'or-r', 'or-pm', 'or-po', 'or-lt', 'or-sd', 'or-st', 'or-rt'].forEach(x => $('#' + x).addEventListener('change', () => {
@@ -1005,7 +1083,7 @@ $('#onr').onsubmit = async e => {
         $('#or-e').hidden = !x;
     };
     if (!orCart.length)
-        return er('Add at least one item to the rental first. Press Browse equipment and choose a quantity.');
+        return er('Add at least one item to the rental first. Use + on an equipment card.');
     for (const x of orCart) {
         const eq = STK.find(y => y.equipment_id === x.equipment_id);
         if (!eq || x.quantity > availOf(eq))
@@ -1103,8 +1181,8 @@ $('#onr').onsubmit = async e => {
     const yes = await askConfirm({
         title: 'Record this rental?',
         message: later
-            ? `${what} ${who}. Nothing is received now: ${$('#or-tot').textContent}. The equipment is marked In Use right away, and its price is collected with the booking's balance when the session is completed.`
-            : `${what} ${who}. Received now: ${$('#or-tot').textContent}, paid by ${pm}${pm === 'Cash' ? ` (cash given ${peso(orCash.tendered())}, change ${peso(orCash.tendered() - orDue)})` : ''}.${email ? ` The receipt is emailed to ${email}.` : ''}`,
+            ? `${what} ${who}. Nothing is received now: ${money(orTotal)} is added to the booking's balance. The equipment is marked In Use right away, and its price is collected with the booking's balance when the session is completed.`
+            : `${what} ${who}. Received now: ${money(orDue)}, paid by ${pm}${pm === 'Cash' ? ` (cash given ${peso(orCash.tendered())}, change ${peso(orCash.tendered() - orDue)})` : ''}.${email ? ` The receipt is emailed to ${email}.` : ''}`,
         ok: 'Yes, record rental'
     });
     if (!yes)
@@ -1150,6 +1228,8 @@ $('#onr').onsubmit = async e => {
     orRelease();   // the rental is saved: free the held items
     await loadCatalog();
     $('#onr').reset();
+    $('#or-m').value = 'a';   // a hidden field is not cleared by reset: back to Add-on and Cash
+    $('#or-pm').value = 'Cash';
     orIdPreview();
     orAcc.reset();
     orProof.reset();
@@ -1185,16 +1265,25 @@ export async function startBooking({ studioId, studioName, date, hour, hours }) 
     if (date < firstDay())
         return toast(pastDateMsg());
     location.hash = 'a-onb';
-    $('#ob-s').value = String(idx);
-    if ($('#ob-s').value !== String(idx))
+    if (studioOff(STUDIOS[idx]))
         return toast('That studio is under maintenance, so it cannot be booked.');
+    $('#ob-s').value = String(idx);
+    drawStudios();
     $('#ob-d').value = date;
-    $('#ob-h').value = String(hours);
-    await onbFree();   // lists the free start times for that studio, date and duration
-    const t = String(hour - 10);
-    if (![...$('#ob-t').options].some(o => o.value === t))
+    setPick(null);
+    await onbFree();   // loads the busy hours for that studio and date and draws the time grid
+    const t = hour - 10, e = t + hours;
+    pick.t = t;
+    pick.e = null;
+    if (!freeSlot(t) || !canEnd(e)) {
+        setPick(null);
+        drawSlots();
+        onbTot();
         return toast('That time was just taken. Pick another start time.');
-    $('#ob-t').value = t;
+    }
+    setPick(t, e);
+    drawSlots();
+    onbTot();
     await onbHold();   // held for 2 minutes like any onsite booking
     if (!matchMedia('(pointer: coarse)').matches)
         setTimeout(() => $('#ob-n').focus(), 80);
