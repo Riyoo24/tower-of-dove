@@ -304,6 +304,8 @@ function closeDay(glide = true) {
     if (glide) glideTo('.s-day', 0);
 }
 
+const CAL_BORDER = '<svg class="pk-b" aria-hidden="true" focusable="false"><rect pathLength="1"></rect><rect class="m" pathLength="1"></rect></svg>';
+
 function renderCalendar() {
     const y = state.calMonth.getFullYear(), m = state.calMonth.getMonth();
     $('#cal-t').textContent = state.calMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -318,6 +320,13 @@ function renderCalendar() {
         $$('#cal .cd').forEach(b => {
             const on = b.dataset.d === state.selDate;
             b.classList.toggle('sel', on);
+            b.classList.remove('draw');
+            b.querySelector('.pk-b')?.remove();   // the red glow outline belongs to the selected day only
+            if (on) {
+                b.insertAdjacentHTML('afterbegin', CAL_BORDER);
+                if (lastDay !== null && lastDay !== state.selDate)
+                    b.classList.add('draw');
+            }
             b.setAttribute('aria-pressed', on);
         });
         lastDay = state.selDate;
@@ -333,7 +342,7 @@ function renderCalendar() {
         const cls = [dayIsFull(state.selStudio, ds) ? 'full' : n ? 'part' : '', ds === state.selDate ? 'sel' : ''].join(' ').trim();
         const isSel = ds === state.selDate;
         const draw = isSel && lastDay !== null && lastDay !== state.selDate ? ' draw' : '';
-        const border = isSel ? '<svg class="pk-b" aria-hidden="true" focusable="false"><rect pathLength="1"></rect><rect class="m" pathLength="1"></rect></svg>' : '';
+        const border = isSel ? CAL_BORDER : '';
         html += `<button type="button" class="cd ${cls}${draw}" data-d="${ds}" aria-pressed="${isSel}" aria-label="${esc(longDate(ds))}${n ? ', ' + n + ' hours taken' : ''}" ${ds < first || ds > last || closed ? 'disabled' : ''}>${border}${d}<i>${n ? n + 'h' : ''}</i></button>`;
     }
     $('#cal').innerHTML = html;
