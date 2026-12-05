@@ -100,8 +100,10 @@ export function renderBookings() {
         sid = $('#bk-s').value,
         d = $('#bk-d').value,
         src = $('#bk-src').value;
+    const [rLo, rHi] = state.bkRange || [];
     const rows = BK.filter(b =>
-        (state.bkF === 'All' || bkStatus(b.status) === state.bkF) &&
+        (state.bkSet ? state.bkSet.includes(bkStatus(b.status)) : state.bkF === 'All' || bkStatus(b.status) === state.bkF) &&
+        (!rLo || (dOf(b.start_at) >= rLo && dOf(b.start_at) <= rHi)) &&
         (!q || `${b.booking_ref} ${b.customer_name} ${b.customer_number || ''}`.toLowerCase().includes(q)) &&
         (!sid || String(b.studio_id) === sid)
         && (!d || dOf(b.start_at) === d)
@@ -122,7 +124,7 @@ export function renderBookings() {
         bkActions(b)
     ];
       // nothing to show: say why, and offer the next step
-    const filtered = state.bkF !== 'All' || !!(q || sid || d || src);
+    const filtered = state.bkF !== 'All' || !!(q || sid || d || src || state.bkRange || state.bkSet);
     const empty = filtered
         ? emptyState({
             title: d && !q && !sid && !src && state.bkF === 'All' ? `No bookings on ${shortDate(d)}` : 'No bookings match these filters',
@@ -151,7 +153,11 @@ export function renderBookings() {
         ], 'bk-tbl', empty);
     } else
         table = tbl(head, rows.map(cells), 'bk-tbl', empty);   // a status tab is picked on purpose: show all of its rows
-    $('#abk').innerHTML = tabsHtml(BK_TABS, state.bkF, 'bf') + table;
+    // a Reports card opened this list: say which period and statuses it shows, with a way back to everything
+    const scope = state.bkRange || state.bkSet
+        ? `<div class="scope" role="status"><span>From Reports: ${esc((state.bkSet || [state.bkF]).join(' + '))} bookings${state.bkRange ? ', ' + (state.bkRange[0] === state.bkRange[1] ? shortDate(state.bkRange[0]) : shortDate(state.bkRange[0]) + ' to ' + shortDate(state.bkRange[1])) : ''}</span>${btn('bk-clear', '', 'Show all bookings', 1)}</div>`
+        : '';
+    $('#abk').innerHTML = scope + tabsHtml(BK_TABS, state.bkSet ? '' : state.bkF, 'bf') + table;
 }
 
 /* a booking that is over: Completed, Cancelled or Rejected */
@@ -165,6 +171,7 @@ $('#abk').addEventListener('click', e => {
     const t = e.target.closest('[data-bf]');
     if (t) {
         state.bkF = t.dataset.bf;
+        state.bkSet = null;   // picking a tab leaves the Reports scope; the period stays until it is cleared
         renderBookings();
     }
 });
@@ -173,11 +180,14 @@ $('#abk').addEventListener('click', e => {
 
 /* Used by the Overview cards: show the Bookings tab with this status tab and optional date,
    clearing the search box, studio and source filters so the list matches the card's number.
-   openPast = also open the "Past and closed" group (the Total bookings card counts every booking). */
-export function setBookingFilter(status, date, openPast) {
+   openPast = also open the "Past and closed" group (the Total bookings card counts every booking).
+   scope (Reports cards): { range: [from, to], set: [statuses counted together] }. Both are dropped by the next call without them. */
+export function setBookingFilter(status, date, openPast, scope = {}) {
     ACT['bk-clear'] = () => setBookingFilter('All');   // "Clear filters" in the empty state
     state.bkF = BK_TABS.includes(status) ? status : 'All';
-    if (openPast)
+    state.bkRange = scope.range || null;
+    state.bkSet = scope.set || null;
+    if (openPast || scope.range)
         state.pastOpen.bk = true;
     $('#bk-q').value = '';
     $('#bk-s').value = '';
@@ -191,6 +201,7 @@ export function setBookingFilter(status, date, openPast) {
 export function revealBooking(ref) {
     const b = findBk(ref);
     state.bkF = 'All';
+    state.bkRange = state.bkSet = null;
     ['#bk-q', '#bk-s', '#bk-d', '#bk-src'].forEach(s => { $(s).value = ''; });
     if (b && isClosedBk(b))
         state.pastOpen.bk = true;

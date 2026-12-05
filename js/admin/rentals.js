@@ -314,9 +314,12 @@ document.addEventListener('click', e => {
 let rsrc = '';
 
 /* Used by the Overview cards: show the Rentals tab with this status filter (and all sources) */
-export function setRentalFilter(f) {
+export function setRentalFilter(f, range) {
     rf = RF.includes(f) ? f : 'All';
     rsrc = '';
+    state.rnRange = range || null;   // Reports cards pass the report's period
+    if (range)
+        state.pastOpen.rn = true;
     renderRentals();
 }
 
@@ -326,21 +329,28 @@ export function revealRental(ref) {
     const g = groups().find(x => x.ref === ref);
     rf = 'All';
     rsrc = '';
+    state.rnRange = null;
     if (g && isClosedRn(g))
         state.pastOpen.rn = true;
     renderRentals();
     focusRows('a-rent', '#arn', ref);
 }
 
-ACT['rn-clear'] = () => {   // "Clear filters" in the empty state
+ACT['rn-clear'] = () => {   // "Clear filters" in the empty state, and the Reports period chip
     rf = 'All';
     rsrc = '';
+    state.rnRange = null;
     renderRentals();
 };
 
 export function renderRentals() {
     const gs = groups();
-    const list = gs.filter(g => gMatch(g, rf) && (!rsrc || g.source === rsrc)).sort(rnOrder);
+    // period from a Reports card: Returned is dated by the return, every other tab by when the order was made (as the report counts)
+    const inPeriod = g => !state.rnRange || g.lines.some(l => {
+        const t = rf === 'Returned' ? l.line_returned_at : l.created_at;
+        return t && dOf(t) >= state.rnRange[0] && dOf(t) <= state.rnRange[1];
+    });
+    const list = gs.filter(g => gMatch(g, rf) && (!rsrc || g.source === rsrc) && inPeriod(g)).sort(rnOrder);
     if (rf === 'Overdue')
         list.sort((a, b) => Math.max(...b.lines.map(overdueHours)) - Math.max(...a.lines.map(overdueHours)));
     const cnt = f => f === 'Overdue' ? ' (' + gs.filter(g => gMatch(g, 'Overdue')).length + ')' : f === 'Pending' ? ' (' + gs.filter(g => g.status === 'Pending').length + ')' : '';
@@ -354,7 +364,7 @@ export function renderRentals() {
         rnActions(g)
     ];
     // nothing to show: say why, and offer the next step (same as the Bookings tab)
-    const filtered = rf !== 'All' || !!rsrc;
+    const filtered = rf !== 'All' || !!rsrc || !!state.rnRange;
     const empty = filtered
         ? emptyState({
             title: 'No rentals match these filters',
@@ -383,7 +393,10 @@ export function renderRentals() {
         ], undefined, empty);
     } else
         table = tbl(head, list.map(cells), undefined, empty);   // a status tab is picked on purpose: show all of its rows
-    $('#arn').innerHTML = `<div class="row" style="margin-bottom:10px;justify-content:flex-start"><select id="rn-src" style="max-width:190px" aria-label="Rental source"><option value="">Online and onsite</option><option value="Online" ${rsrc === 'Online' ? 'selected' : ''}>Online rentals</option><option value="Onsite" ${rsrc === 'Onsite' ? 'selected' : ''}>Onsite rentals</option></select></div><div class="tabs">${RF.map(x => `<button data-rf="${x}" class="${x === rf ? 'on' : ''}">${RF_LABEL[x] || x}${cnt(x)}</button>`).join('')}</div>` +
+    const scope = state.rnRange
+        ? `<div class="scope" role="status"><span>From Reports: ${state.rnRange[0] === state.rnRange[1] ? shortDate(state.rnRange[0]) : shortDate(state.rnRange[0]) + ' to ' + shortDate(state.rnRange[1])}</span>${btn('rn-clear', '', 'Show all rentals', 1)}</div>`
+        : '';
+    $('#arn').innerHTML = scope + `<div class="row" style="margin-bottom:10px;justify-content:flex-start"><select id="rn-src" style="max-width:190px" aria-label="Rental source"><option value="">Online and onsite</option><option value="Online" ${rsrc === 'Online' ? 'selected' : ''}>Online rentals</option><option value="Onsite" ${rsrc === 'Onsite' ? 'selected' : ''}>Onsite rentals</option></select></div><div class="tabs">${RF.map(x => `<button data-rf="${x}" class="${x === rf ? 'on' : ''}">${RF_LABEL[x] || x}${cnt(x)}</button>`).join('')}</div>` +
         '<div class="card">' + table + '</div>';
 }
 

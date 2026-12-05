@@ -30,7 +30,7 @@ import { $, $$, badge, esc, pl, toast } from '../shared/utils.js';
 
 let eqLow = false;   // 'Low stock' filter on
 let eqNew = false;   // 'Newest added' on: newest equipment first (highest id)
-let eqCat = 'All';   // category picked in the Equipment list ('All' or a category name)
+const eqCats = new Set();   // categories ticked in the Equipment list (empty = all categories)
 
 const eqThumb = c => c.image ? `<div class="eqthumb has"><img src="${esc(c.image)}" alt="${esc(c.name)}" width="52" height="52" loading="lazy" decoding="async"></div>` : `<div class="eqthumb" role="img" aria-label="No image yet">${PHICON}</div>`;
 
@@ -156,28 +156,34 @@ async function renderShortages() {
 const byOrder = (a, b) => (a.sort_order ?? a.equipment_id) - (b.sort_order ?? b.equipment_id) || a.equipment_id - b.equipment_id;
 const catItems = name => STK.filter(c => c.category_name === name);
 
-/* One Filters button replaces the Low stock / Newest added pills and the category tabs. Its menu lists them all. */
+/* One Filters button replaces the Low stock / Newest added pills and the category tabs. Its menu lists them all.
+   Categories are checkboxes: tick two or three and the table shows all of them. Ticked ones also show as removable chips. */
 function renderFilterBtn() {
     const names = CATS.map(x => x.category_name);
-    if (eqCat !== 'All' && !names.includes(eqCat))
-        eqCat = 'All';
-    const n = (eqLow ? 1 : 0) + (eqNew ? 1 : 0) + (eqCat !== 'All' ? 1 : 0), badge = $('#eq-fn');
+    [...eqCats].forEach(n => { if (!names.includes(n)) eqCats.delete(n); });   // a deleted category cannot stay ticked
+    const n = (eqLow ? 1 : 0) + (eqNew ? 1 : 0) + eqCats.size, badge = $('#eq-fn');
     badge.textContent = String(n);
     badge.hidden = !n;
+    $('#eq-chips').innerHTML = [...eqCats].map(c => `<span class="eq-chip">${esc(c)}<button type="button" data-act="eq-uncat" data-id="${esc(c)}" aria-label="Remove ${esc(c)} filter">&times;</button></span>`).join('');
 }
 
 function eqFilterItems() {
     const ck = on => `<span class="eq-ck" aria-hidden="true">${on ? '\u2713' : ''}</span>`,
         item = (id, label, on, n) => ({ act: 'eq-filter', id, label: ck(on) + esc(label) + (n === undefined ? '' : ` <span class="mut">${n}</span>`) }),
         head = label => ({ label, disabled: true }),
-        active = eqLow || eqNew || eqCat !== 'All';
+        active = eqLow || eqNew || eqCats.size > 0;
     return [
         head('Show'),
         item('low', 'Low stock', eqLow),
         item('new', 'Newest added', eqNew),
         head('Category'),
-        item('cat:', 'All categories', eqCat === 'All', STK.length),
-        ...CATS.map(x => item('cat:' + x.category_name, x.category_name, eqCat === x.category_name, catItems(x.category_name).length)),
+        item('cat:', 'All categories', eqCats.size === 0, STK.length),
+        ...CATS.map(x => {
+            const name = x.category_name, n = catItems(name).length, on = eqCats.has(name);
+            return n || on
+                ? item('cat:' + name, name, on, n)
+                : { label: ck(false) + esc(name) + ` <span class="mut">${n}</span>`, disabled: true };   // empty category: nothing to show
+        }),
         ...(active ? [{ act: 'eq-filter', id: 'clear', label: ck(false) + 'Clear filters' }] : [])
     ];
 }
@@ -215,9 +221,17 @@ function fitTable() {
 window.addEventListener('resize', fitTable);
 new ResizeObserver(fitTable).observe($('#a-eqp'));   // also runs when the Equipment tab is shown
 
+/* Used by the Reports cards: show the Equipment tab, all items or only the low-stock ones (every other filter is cleared) */
+export function setEquipmentFilter(low) {
+    eqLow = !!low;
+    eqNew = false;
+    eqCats.clear();
+    renderEquipmentTab();
+}
+
 export function renderEquipmentTab() {
     renderFilterBtn();
-    const list = STK.filter(c => (eqCat === 'All' || c.category_name === eqCat)
+    const list = STK.filter(c => (!eqCats.size || eqCats.has(c.category_name))
         && (!eqLow || c.stock_status === 'Low' || c.stock_status === 'In Use' || c.stock_status === 'Out of Stock'));
     list.sort(eqNew ? (a, b) => b.equipment_id - a.equipment_id   // newest added first
         : byOrder);                                              // the arrangement customers see
@@ -347,15 +361,33 @@ document.addEventListener('click', e => {
         openActionMenu(b, eqFilterItems(), undefined, { align: 'left' });
 });
 
+/* The shared menu closes on every pick. Filters are checkboxes, so open it again, with focus on the item just used.
+   Deferred: the menu's own outside-click handler runs after this one and would close the fresh menu. */
+const reopenFilters = id => setTimeout(() => {
+    openActionMenu($('#eq-filter'), eqFilterItems(), undefined, { align: 'left' });
+    [...$$('.actmenu [data-act="eq-filter"]')].find(b => b.dataset.id === id)?.focus();
+});
+
 ACT['eq-filter'] = id => {
     if (id === 'low')
         eqLow = !eqLow;
     else if (id === 'new')
         eqNew = !eqNew;
     else if (id === 'clear')
-        eqLow = eqNew = false, eqCat = 'All';
-    else
-        eqCat = id.slice(4) || 'All';
+        eqLow = eqNew = false, eqCats.clear();
+    else if (id === 'cat:')
+        eqCats.clear();
+    else {
+        const name = id.slice(4);
+        eqCats.has(name) ? eqCats.delete(name) : eqCats.add(name);
+    }
+    renderEquipmentTab();
+    reopenFilters(id);
+};
+
+/* the x on a category chip under the toolbar */
+ACT['eq-uncat'] = name => {
+    eqCats.delete(name);
     renderEquipmentTab();
 };
 
@@ -417,7 +449,7 @@ function eqForm(id) {
     const isNew = id == null;
     const c = isNew ? {
         name: '',
-        category_name: (eqCat !== 'All' && CATS.some(x => x.category_name === eqCat)) ? eqCat : '',   // pre-fill from the ticked category tab
+        category_name: eqCats.size === 1 && CATS.some(x => x.category_name === [...eqCats][0]) ? [...eqCats][0] : '',   // pre-fill only when exactly one category is ticked
         description: '',
         total_quantity: 1,
         owned_quantity: 1,

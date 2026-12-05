@@ -56,6 +56,14 @@ export function renderCustomers() {
                 ];
             }), empty);
 }
+/* Used by the Reports cards: show the Customers tab for one account type ('' = all), the biggest spenders first */
+export function setCustomerFilter(type) {
+    $('#cu-q').value = '';
+    $('#cu-type').value = type || '';
+    $('#cu-sort').value = 'spent';
+    renderCustomers();
+}
+
 ACT['cu-clear'] = () => {   // "Clear search" in the empty state
     $('#cu-q').value = '';
     $('#cu-type').value = '';

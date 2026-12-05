@@ -1,0 +1,159 @@
+/* =====================================================================
+   css/reports.css - Reports tab: the big revenue chart and the "From Reports" chip
+   Loaded after admin.css (pages/admin.html). Colours follow the site variables; the chart is always the brand red.
+   ===================================================================== */
+
+/* ---- "From Reports" chip: a Reports card opened this tab with a period or status already set ---- */
+.scope {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    font-size: 13px;
+    background: var(--dove);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--brand-hi);
+    border-radius: 8px;
+}
+
+.scope .btn {
+    margin: 0;
+}
+
+/* ---- Report trend chart: the same size as the Overview chart (150px plot, 26px number, see .tc in admin.css) ---- */
+#rv .tc-plot {
+    height: 150px;
+    margin-top: 34px;   /* room for the chip above the plot */
+}
+
+.rv-bar {
+    fill: url(#rv-grad);
+    opacity: .82;
+    cursor: pointer;
+    transition: opacity .14s ease;
+}
+
+.rv-bar.best {
+    opacity: 1;
+}
+
+.rv-bar.z {
+    fill: var(--tc);
+    opacity: .3;
+}
+
+/* the other bars step back while one is picked */
+.has-on .rv-bar:not(.on) {
+    opacity: .45;
+}
+
+.rv-bar.on {
+    opacity: 1;
+}
+
+.rv-bar.pin {
+    stroke: var(--ink);
+    stroke-width: 2;
+}
+
+.rv-band {
+    fill: var(--dove);
+    opacity: .7;
+    pointer-events: none;
+}
+
+.rv-val {
+    fill: var(--mut);
+    font-size: 12px;
+    font-weight: 600;
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.rv-val.best {
+    fill: var(--ink);
+    font-size: 13px;
+}
+
+#rv .tc-grid {
+    stroke-dasharray: 3 5;
+}
+
+#rv .tc-ax {
+    font-size: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .rv-bars.draw .rv-bar {
+        transform-box: fill-box;
+        transform-origin: 50% 100%;
+        animation: rvRise .55s var(--ease, ease-out) var(--dl, 0ms) backwards;
+    }
+
+    @keyframes rvRise {
+        from {
+            transform: scaleY(0);
+        }
+    }
+}
+
+@media (max-width: 640px) {
+    #rv .tc-plot {
+        height: 260px;
+    }
+
+    #rv .tc-val {
+        font-size: 26px;
+    }
+}
+
+/* ---- Records panels: a bar, ring slice or ranking row opens the rows behind it (admin/reportDrill.js) ---- */
+[data-dd] {
+    cursor: pointer;
+}
+
+[data-dd]:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.hb[data-dd] {
+    margin: 6px -6px;
+    padding: 4px 6px;
+    border-radius: 8px;
+}
+
+.hb[data-dd]:hover,
+.dnut-l li[data-dd]:hover,
+.hb.dd-on,
+.dnut-l li.dd-on {
+    background: var(--dove);
+}
+
+.dnut-l li.dd-on {
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.dnut-s.dd-on {
+    stroke-width: 22;
+}
+
+#rv .tc-plot {
+    cursor: pointer;
+}
+
+.rp-dd {
+    margin-top: 16px;
+    border-left: 3px solid var(--brand-hi);
+}
+
+.rp-dd .rp-export {
+    margin-left: auto;
+}
+
+.rdelta.same {
+    color: var(--mut);
+}

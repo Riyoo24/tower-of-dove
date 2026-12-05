@@ -901,6 +901,47 @@ body[data-role="admin"] .pubside:not(.collapsed) .lbl {
     width: 1.4em;
 }
 
+/* ticked categories under the Equipment toolbar; each has an x to remove it */
+#eq-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 10px;
+}
+
+#eq-chips:empty {
+    display: none;
+}
+
+.eq-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 4px 3px 12px;
+    border: 1px solid var(--brand);
+    border-radius: 99px;
+    font-size: 13px;
+}
+
+.eq-chip button {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.eq-chip button:hover,
+.eq-chip button:focus-visible {
+    background: var(--btn);
+    outline: none;
+}
+
 /* the "..." button that opens a row's menu (Edit, Hide / Show, Delete) */
 #aeq .eq-more {
     display: inline-flex;
@@ -1742,7 +1783,9 @@ tr.row-flash > td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var
     gap: 2px;
     height: 160px;
     border-bottom: 1px solid var(--line);
-    background: repeating-linear-gradient(to top, transparent 0, transparent 39px, var(--line) 39px, var(--line) 40px);
+    background:
+        linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat,
+        linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
 }
 
 .vb {
@@ -1751,11 +1794,14 @@ tr.row-flash > td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var
     height: 100%;
     display: flex;
     align-items: flex-end;
+    justify-content: center;
 }
 
+/* thin bars, centred in their slot, on any screen width */
 .vb i {
     display: block;
     width: 100%;
+    max-width: 26px;
     background: var(--brand);
     border-radius: 3px 3px 0 0;
 }
@@ -1775,13 +1821,29 @@ tr.row-flash > td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var
 .vb-x span {
     flex: 1;
     min-width: 0;
+    display: flex;
+    justify-content: center;   /* the label sits under its bar, and a long one spreads both ways */
     white-space: nowrap;
     overflow: visible;
 }
 
+/* bars inside a trend card: same height as the line chart, so switching does not jump */
+.tc-bars {
+    margin-top: 14px;
+}
+
+.tc-bars .vbars {
+    margin-top: 0;
+}
+
+.tc-bars .vb-y,
+.tc-bars .vb-plot {
+    height: 150px;
+}
+
 .heat {
     display: grid;
-    grid-template-columns: 38px repeat(var(--cols), minmax(34px, 1fr));
+    grid-template-columns: max-content repeat(var(--cols), minmax(34px, 1fr));
     gap: 3px;
     align-items: center;
     min-width: 520px;
@@ -1797,6 +1859,117 @@ tr.row-flash > td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var
 
 .heat-d {
     text-align: left;
+}
+
+.heat-h.now {
+    color: var(--ink);
+    font-weight: 700;
+}
+
+/* colour rings (Reports > Analytics) */
+#admin {
+    --c1: var(--brand);
+    --c2: var(--warn);
+    --c3: var(--ok);
+    --c4: #5AAEFF;
+    --c5: #A78BFA;
+    --c6: #F07AB5;
+}
+
+.rdelta {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.rdelta.up {
+    color: var(--ok);
+}
+
+.rdelta.dn {
+    color: var(--bad);
+}
+
+.dnut {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 20px;
+    margin-top: 8px;
+}
+
+.dnut-ring {
+    position: relative;
+    width: 150px;
+    height: 150px;
+    flex: none;
+}
+
+.dnut-s {
+    fill: none;
+    stroke-width: 18;
+    cursor: pointer;
+    transition: opacity .15s;
+}
+
+.dnut-s:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+.dnut-c {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    pointer-events: none;
+    padding: 0 28px;
+}
+
+.dnut-c b {
+    font-size: 15px;
+    line-height: 1.2;
+}
+
+.dnut-c span {
+    font-size: 11px;
+    color: var(--mut);
+}
+
+.dnut-l {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    min-width: 170px;
+}
+
+.dnut-l li {
+    display: grid;
+    grid-template-columns: 12px 1fr auto 38px;
+    gap: 8px;
+    align-items: center;
+    padding: 5px 4px;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.dnut-l li:hover {
+    background: var(--dove);
+}
+
+.dnut-l i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.dnut-l em {
+    font-style: normal;
+    color: var(--mut);
+    text-align: right;
 }
 
 .heat-c {
@@ -2430,8 +2603,8 @@ tr.row-flash > td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var
 
 @media (max-width: 600px) {
     .heat {
-        min-width: 0;
-        grid-template-columns: 30px repeat(var(--cols), minmax(0, 1fr));
+        min-width: 430px;   /* explicit times (10am, 9pm) need room; the box scrolls sideways */
+        grid-template-columns: max-content repeat(var(--cols), minmax(0, 1fr));
         gap: 2px;
     }
 

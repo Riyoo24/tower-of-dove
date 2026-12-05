@@ -5,6 +5,9 @@
 
 import { notifyBadgeCounts } from './alerts.js';
 import { setBookingFilter } from './bookings.js';
+import { setPaymentFilter } from './payments.js';
+import { setCustomerFilter } from './customers.js';
+import { setEquipmentFilter } from './equipment.js';
 import { setRentalFilter } from './rentals.js';
 import { setReportCompare, setReportDay } from './reports.js';
 import { BK, CNT, DMG, RL, STK, STU } from './data.js';
@@ -122,15 +125,32 @@ export function updateNavBadges() {
 }
 
 
-/* ---- Overview cards are shortcuts: set the filter first, then open the tab ---- */
-function goFromCard(code) {
-    const [kind, arg] = code.split(':');
+/* ---- Overview and Reports cards are shortcuts: set the filter first, then open the tab ----
+   Code = kind:arg, optionally followed by @from,to (the Reports period):
+   bk:Status[+Status]  rn:Status  pay:Status|Type  cu:Registered|Guest|all  eq:low|all  rp:day  rc:from,to  tab:id  ss */
+export function goFromCard(code) {
+    const [kind, rest = ''] = [code.slice(0, code.indexOf(':')), code.slice(code.indexOf(':') + 1)];
+    const [arg, span] = rest.split('@'), range = span ? span.split(',') : null;
     if (kind === 'bk') {
-        setBookingFilter(arg === 'Today' ? 'All' : arg, arg === 'Today' ? TODAY : '', arg === 'All');   // the Total bookings card also opens Past and closed
+        const set = arg.split('+');
+        if (set.length > 1 || range)
+            setBookingFilter(set.length > 1 ? 'All' : set[0], '', true, { range, set: set.length > 1 ? set : null });   // a Reports card: its period and statuses
+        else
+            setBookingFilter(arg === 'Today' ? 'All' : arg, arg === 'Today' ? TODAY : '', arg === 'All');   // the Total bookings card also opens Past and closed
         location.hash = 'a-book';
     } else if (kind === 'rn') {
-        setRentalFilter(arg);
+        setRentalFilter(arg, range);
         location.hash = 'a-rent';
+    } else if (kind === 'pay') {
+        const [status, type] = arg.split('|');
+        setPaymentFilter(status, type, range);
+        location.hash = 'a-pay';
+    } else if (kind === 'cu') {
+        setCustomerFilter(arg === 'all' ? '' : arg);
+        location.hash = 'a-cust';
+    } else if (kind === 'eq') {
+        setEquipmentFilter(arg === 'low');
+        location.hash = 'a-eqp';
     } else if (kind === 'rp') {
         setReportDay(arg);   // Reports is owner-only; the bars are only clickable for the owner
         location.hash = 'a-rep';

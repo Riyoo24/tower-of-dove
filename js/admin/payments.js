@@ -12,8 +12,8 @@ import { sb } from '../config/supabaseClient.js';
 import { focusRows, refLink, rowMark } from './jump.js';
 import { revealBooking } from './bookings.js';
 import { revealRental } from './rentals.js';
-import { $, badge, esc, toast } from '../shared/utils.js';
-import { ACT, btn, emptyState, money, notifyVerified, num, run, tabsHtml, tbl, tblGrouped, CONFIRM } from './helpers.js';
+import { $, badge, esc, shortDate, toast } from '../shared/utils.js';
+import { ACT, btn, dOf, emptyState, money, notifyVerified, num, run, tabsHtml, tbl, tblGrouped, CONFIRM } from './helpers.js';
 
 let payKind = '', paySrc = '', payMeth = '';
 
@@ -147,7 +147,8 @@ function refCell(p) {
 export function renderPayments() {
     const rows = [...PAY, ...damageRows(), ...lateRows()].filter(p => (state.payF === 'All' || tabOf(p) === state.payF) && (!payKind || p.kind === payKind)
         && (!paySrc || paySource(p) === paySrc)
-        && (!payMeth || p.method === payMeth))
+        && (!payMeth || p.method === payMeth)
+        && (!state.payRange || (dOf(p.created_at) >= state.payRange[0] && dOf(p.created_at) <= state.payRange[1])))
         .sort(payOrder);
     const head = ['Reference', 'Customer', 'Amount', 'Method', 'Payment reference', 'Status', 'Actions'];
     const cells = p => [
@@ -162,7 +163,7 @@ export function renderPayments() {
             : p.kind === DMG_KIND ? (p.status === 'Unpaid' ? btn('dmg-open', p.reference, 'Collect') : p.status === 'Pending' ? btn('dmg-open', p.reference, 'Verify') : btn('dmg-open', p.reference, 'Details', 1))
             : p.status === 'Pending' ? btn('pay-verify', p.payment_id, 'Verify') : btn('pay-verify', p.payment_id, 'Details', 1)
     ];
-const filtered = state.payF !== 'All' || !!(payKind || paySrc || payMeth);
+const filtered = state.payF !== 'All' || !!(payKind || paySrc || payMeth || state.payRange);
     const empty = filtered
         ? emptyState({
             title: 'No payments match these filters',
@@ -191,7 +192,11 @@ const filtered = state.payF !== 'All' || !!(payKind || paySrc || payMeth);
     } else
         table = tbl(head, rows.map(cells), undefined, empty);   // Pending / Rejected tab: show every row
     const sel = (id, label, opts, cur) => `<select id="${id}" aria-label="${label}" style="max-width:200px">${opts.map(([v, t]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-    $('#apy').innerHTML = '<div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px">' +
+    // a Reports card opened this list: say which period it shows, with a way back to everything
+    const scope = state.payRange
+        ? `<div class="scope" role="status"><span>From Reports: ${state.payRange[0] === state.payRange[1] ? shortDate(state.payRange[0]) : shortDate(state.payRange[0]) + ' to ' + shortDate(state.payRange[1])}</span>${btn('pay-clear', '', 'Show all payments', 1)}</div>`
+        : '';
+    $('#apy').innerHTML = scope + '<div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px">' +
         sel('pay-kind', 'Payments for', [['', 'All payment types'], ['Booking', 'Bookings'], ['Extension', 'Extensions'], ['Rental', 'Rentals'], [DMG_KIND, 'Damage fees'], [LATE_KIND, 'Late fees']], payKind) +
         sel('pay-src', 'Where it was made', [['', 'Online and onsite'], ['Online', 'Online'], ['Onsite', 'Onsite']], paySrc) +
         sel('pay-meth', 'Payment method', [['', 'GCash and cash'], ['GCash', 'GCash'], ['Cash', 'Cash']], payMeth)
@@ -200,17 +205,31 @@ const filtered = state.payF !== 'All' || !!(payKind || paySrc || payMeth);
         + table;
 }
 
-ACT['pay-clear'] = () => {   // "Clear filters" in the empty state
+ACT['pay-clear'] = () => {   // "Clear filters" in the empty state, and the Reports period chip
     state.payF = 'All';
+    state.payRange = null;
     payKind = paySrc = payMeth = '';
     renderPayments();
 };
+
+/* Used by the Reports cards: show the Payments tab with this status tab and payment type, for the report's period.
+   kind is one of the type names in the Payments for list ('' = all types). */
+export function setPaymentFilter(status, kind, range) {
+    state.payF = ['All', 'Pending', 'Unpaid', 'Verified', 'Rejected'].includes(status) ? status : 'All';
+    payKind = kind || '';
+    paySrc = payMeth = '';
+    state.payRange = range || null;
+    if (range)
+        state.pastOpen.pay = true;   // a verified payment of a finished booking sits in the closed group: never hide the rows the card counted
+    renderPayments();
+}
 
 /* Used by the "Needs attention" card: show the Payments tab with this reference highlighted.
    Status, type, source and method filters are cleared, and the closed group is opened when the row is in it, so the row is never hidden. */
 export function revealPayment(ref) {
     const mine = [...PAY, ...damageRows(), ...lateRows()].filter(p => p.reference === ref);
     state.payF = 'All';
+    state.payRange = null;
     payKind = paySrc = payMeth = '';
     if (mine.length && mine.every(isClosedPay))
         state.pastOpen.pay = true;
