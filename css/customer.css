@@ -1931,3 +1931,20 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
 /* one soft wine glow for the whole panel (echoes the page's red ambient light); the day section only gets a faint flat tint */
 .bk-panel{background:radial-gradient(130% 55% at 100% 0%,#e23b4e1f,transparent 62%),var(--surface)}
 .bk-sel-in{background:#e23b4e0d}
+/* Rent tab: the top "How will you use it?" switch is for phones only (the Rental summary has the same switch).
+   Desktop: hidden. Phones (same breakpoint where .g2 stacks): shown above the list. */
+#c-rent .rm-top {
+    display: none;
+    margin-bottom: 14px;
+}
+
+#c-rent .rm-top-lbl {
+    margin: 0 0 6px;
+    font-weight: 600;
+}
+
+@media (max-width: 820px) {
+    #c-rent .rm-top {
+        display: block;
+    }
+}
