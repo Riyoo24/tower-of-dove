@@ -230,6 +230,7 @@ export function setEquipmentFilter(low) {
 }
 
 export function renderEquipmentTab() {
+    $('#eq-add').style.display = OWNER ? '' : 'none';   // staff only view, search and filter
     renderFilterBtn();
     const list = STK.filter(c => (!eqCats.size || eqCats.has(c.category_name))
         && (!eqLow || c.stock_status === 'Low' || c.stock_status === 'In Use' || c.stock_status === 'Out of Stock'));

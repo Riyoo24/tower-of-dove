@@ -41,6 +41,7 @@ export const ICONS = {
     youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>',
     chev: '<path d="M6 9l6 6 6-6"/>',
     fold: '<path d="M11 7l-5 5 5 5M18 7l-5 5 5 5"/>',
+    receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
     add: '<path d="M12 5v14M5 12h14"/>',
 };
@@ -58,27 +59,26 @@ export const NAV_ITEMS = [
     ['contact', 'Contact Us', 'mail']
 ];
 
-/* Owner and staff sidebar, grouped by job. [tab id, label, icon]. Links are #hashes handled by
-   admin/index.js, so they never leave pages/admin.html. A group with owner:true is drawn for the owner only.
+/* Owner and staff sidebar, grouped by job. [tab id, label, icon, owner only?]. Links are #hashes handled by
+   admin/index.js, so they never leave pages/admin.html. An item marked true is drawn for the owner only.
    Onsite Booking (a-onb) and Onsite Rental (a-onr) are not menu rows: they open from the "New walk-in" button. */
 export const ADMIN_GROUPS = [
     { id: 'daily', label: 'Front desk', items: [
         ['a-over', 'Overview', 'grid'],
         ['a-cal', 'Calendar', 'week'],
-        ['a-sess', 'Studio Sessions', 'clock']] },
-    { id: 'orders', label: 'Bookings and payments', items: [
+        ['a-sess', 'Studio Sessions', 'clock'],
         ['a-book', 'Bookings', 'cal'],
-        ['a-rent', 'Rentals', 'box'],
-        ['a-pay', 'Payments', 'card']] },
-    { id: 'people', label: 'People and gear', items: [
+        ['a-rent', 'Rentals', 'box']] },
+    { id: 'money', label: 'Money', items: [
+        ['a-pay', 'Payments', 'card'],
+        ['a-custrec', 'Transaction Records', 'receipt']] },
+    { id: 'manage', label: 'Management', items: [
         ['a-cust', 'Customers', 'users'],
-        ['a-eqp', 'Equipment', 'music']] },
-    { id: 'owner', label: 'Owner tools', owner: true, closed: true, items: [
+        ['a-eqp', 'Equipment', 'music'],
         ['a-stud', 'Studio Management', 'door'],
-        ['a-rep', 'Reports', 'chart'],
-        ['a-custrec', 'Customer Records', 'users'],
-        ['a-audit', 'Audit Trail', 'shield'],
-        ['a-set', 'Settings', 'gear']] }
+        ['a-rep', 'Reports', 'chart', true],
+        ['a-audit', 'Audit Trail', 'shield', true],
+        ['a-set', 'Settings', 'gear', true]] }
 ];
 
 /* The collapsed menu and folded groups are remembered on this device. */
@@ -321,7 +321,7 @@ export function injectChrome() {
         return injectTopNav(user);   // customer pages: top bar. Admin below is unchanged.
     const owner = !!(user && user.role === 'owner');
     const pref = readNavPref();
-    const folded = pref.closed || { owner: true };   // the Owner tools group starts folded
+    const folded = pref.closed || {};
     const name = user ? (user.username || user.label || 'Account') : '';
     const initial = (name.trim()[0] || 'U').toUpperCase();
     const desktop = () => innerWidth > 820;
@@ -352,13 +352,13 @@ export function injectChrome() {
         </div>
       </div>
       <nav class="snav-nav" id="snav-nav" aria-label="Dashboard pages">
-        ${ADMIN_GROUPS.filter(g => !g.owner || owner).map(g => {
+        ${ADMIN_GROUPS.map(g => {
             const isFolded = !!g.label && !!folded[g.id];
             return `
         <section class="snav-grp${isFolded ? ' closed' : ''}" data-grp="${g.id}">
-          ${g.label ? `<button type="button" class="snav-gh" data-fold="${g.id}" aria-expanded="${!isFolded}">${g.owner ? icon('lock') : ''}<span>${g.label}</span><span class="snav-dot" title="Something here needs attention"></span><span class="snav-chev">${icon('chev')}</span></button>` : ''}
+          ${g.label ? `<button type="button" class="snav-gh" data-fold="${g.id}" aria-expanded="${!isFolded}"><span>${g.label}</span><span class="snav-dot" title="Something here needs attention"></span><span class="snav-chev">${icon('chev')}</span></button>` : ''}
           <div class="snav-gb"><ul${isFolded ? ' inert' : ''}>
-            ${g.items.map(([key, label, ic]) => `
+            ${g.items.filter(it => !it[3] || owner).map(([key, label, ic]) => `
             <li data-side="${key}"><a href="#${key}" data-tip="${label}"><span class="snav-i">${icon(ic)}</span><span class="lbl">${label}</span></a></li>`).join('')}
           </ul></div>
         </section>`;
@@ -504,7 +504,7 @@ export function injectChrome() {
         const nowFolded = !grp.classList.contains('closed');
         grp.classList.toggle('closed', nowFolded);
         head.setAttribute('aria-expanded', String(!nowFolded));
-        pref.closed = { ...(pref.closed || { owner: true }), [head.dataset.fold]: nowFolded };
+        pref.closed = { ...(pref.closed || {}), [head.dataset.fold]: nowFolded };
         saveNavPref(pref);
         syncFolds();
     });

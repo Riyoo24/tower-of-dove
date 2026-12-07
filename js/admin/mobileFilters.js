@@ -1,7 +1,7 @@
 /* =====================================================================
    admin/mobileFilters.js - one "Filters" button instead of a stack of dropdowns (phones only)
    ---------------------------------------------------------------------
-   On a phone the Bookings, Customers, Payments, Rentals, Equipment, Audit Log and Customer Records pages showed every filter at once.
+   On a phone the Bookings, Customers, Payments, Rentals, Equipment and Audit Log pages showed every filter at once.
    This adds a single "Filters" button to each filter bar. The dropdowns and date fields stay hidden until it is tapped,
    and the button shows how many filters are in use, so a hidden filter is never a surprise.
 
@@ -24,8 +24,7 @@ const BARS = [
     { row: '#a-cust > .row', keep: '#cu-q', menu: true },
     { row: '#apy > .row:first-child', menu: true },
     { row: '#arn > .row:first-child', menu: true },
-    { row: '#a-audit .al-bar', scope: '.al-filters', slot: '.al-tools' },
-    { row: '#a-custrec .cr-bar', scope: '.cr-filters', slot: '.cr-tools' }
+    { row: '#a-audit .al-bar', scope: '.al-filters', slot: '.al-tools' }
 ];
 
 /* names for dropdowns that have no aria-label; otherwise the first option ("All studios") would be the heading */

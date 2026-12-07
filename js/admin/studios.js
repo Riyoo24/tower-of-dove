@@ -47,6 +47,8 @@ const photoBox = (url, name, i) => url
 const sizeLine = (cap, sqm) => [cap ? `Fits ${cap}` : '', sqm ? `${+sqm} sqm` : ''].filter(Boolean).join(' · ') || 'Size not set';
 
 export function renderStudios() {
+    $('#sbtn').closest('aside').style.display = OWNER ? '' : 'none';   // staff edit and disable studios; adding is for the owner
+    $('#ast').parentElement.classList.toggle('g2', OWNER);
     $('#ast').innerHTML = STU.map((s, i) => {
         const photos = photosOf(s.studio_id), gear = specsOf('', s.room_specs).items.length;
         const id = esc(s.studio_id), nm = esc(s.name);
@@ -54,7 +56,7 @@ export function renderStudios() {
       <div class="mut sx-meta"><span>${sizeLine(s.capacity, s.room_size_sqm)}</span><span>${pl(gear, 'gear item')} · ${pl(photos.length, 'photo')}</span></div>
       <div class="sx-foot">
         <div class="sx-top"><b>${money(s.hourly_rate)}/hr</b><span class="sx-seg"><button type="button" class="sx-grip" data-grip data-id="${id}" aria-label="Reorder ${nm}: drag, or use the arrow keys" title="Drag to reorder">⋮⋮ <span>Drag</span></button></span></div>
-        <div class="sx-act"><button type="button" class="btn" data-act="st-edit" data-id="${id}">Edit</button>${btn('st-tog', s.studio_id, s.status === 'Available' ? 'Disable' : 'Enable', 1).replace('btn sm', 'btn')}<button type="button" class="btn line sx-dng" data-act="st-del" data-id="${id}">Delete</button></div>
+        <div class="sx-act"><button type="button" class="btn" data-act="st-edit" data-id="${id}">Edit</button>${btn('st-tog', s.studio_id, s.status === 'Available' ? 'Disable' : 'Enable', 1).replace('btn sm', 'btn')}${OWNER ? `<button type="button" class="btn line sx-dng" data-act="st-del" data-id="${id}">Delete</button>` : ''}</div>
       </div></div>`;
     }).join('');
 }
@@ -213,6 +215,8 @@ function sortable(root, { item, grip, onDrop }) {
 sortable($('#ast'), { item: '.sx-card', grip: '[data-grip]', onDrop: els => saveOrder(els.map(c => c.dataset.sid)) });
 
 ACT['st-del'] = async id => {
+    if (!OWNER)
+        return toast('Only the owner can delete studios.');
     const s = STU.find(x => x.studio_id === +id), n = BK.filter(b => b.studio_id === s.studio_id).length;
     if (n > 0) {
         showDlg(`<h2 style="margin:0 0 8px">${esc(s.name)} can't be deleted</h2>

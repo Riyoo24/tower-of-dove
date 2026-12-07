@@ -7,7 +7,6 @@ import { checkTimeAlerts } from './alerts.js';
 import { renderAudit } from './audit.js';   // Audit Log tab, owner only (needs 98_audit_log.sql)
 import { renderBookings } from './bookings.js';
 import { renderCalendar } from './calendar.js';
-import { renderCustomerRecords } from './customerRecords.js';   // Customer Records tab, owner only (needs 106_customer_records.sql)
 import './noShow.js';   // Sessions tab: no-show countdown, Hold and Release now (needs 78_no_show_release.sql)
 import './checkIn.js';   // Check in: record when the customer arrived (needs 87_booking_check_in.sql)
 import './balance.js';   // Start session / Issue equipment: verify and collect the remaining balance first
@@ -26,6 +25,7 @@ import { renderSessions } from './sessions.js';
 import { initProfileView } from './profile.js';
 import { renderStaff } from './settings.js';
 import { renderStudios } from './studios.js';
+import { renderTransactionRecords } from './transactionRecords.js';   // Transaction Records tab, owner and staff (built from the data loaded above)
 import { renderToday } from './todayQueue.js';   // the floating "Today" dock (bottom right, every tab)
 import { dataReady } from '../shared/catalog.js';
 import { setActiveNav } from '../shared/layout.js';
@@ -68,6 +68,7 @@ export function renderAll(poll) {
     renderStaff();
     if (!poll || location.hash === '#a-rep')
         renderReports();
+    renderTransactionRecords();
     checkTimeAlerts();   // pop-ups for start times reached and sessions about to end (admin/alerts.js)
     renderToday();   // the "Today" dock (admin/todayQueue.js)
 }
@@ -91,7 +92,7 @@ function showTab(id) {
     if (key === 'a-audit')
         renderAudit();
     if (key === 'a-custrec')
-        renderCustomerRecords();
+        renderTransactionRecords();
     scrollTo(0, 0);
 }
 

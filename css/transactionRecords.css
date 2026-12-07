@@ -1,0 +1,581 @@
+/* =====================================================================
+   transactionRecords.css - Transaction Records tab (owner and staff), js/admin/transactionRecords.js
+   Loaded where customerRecords.css used to be (it replaces that file). It reuses the site's tokens, the .b badges and the
+   .empty block from components.css, and the page / card entrance animations from motion.css.
+   Everything is scoped under #a-custrec: nothing here changes any other tab.
+   ===================================================================== */
+
+#a-custrec {
+    --cr-row: 64px;                    /* every collapsed row has this height, so a page is always the same size */
+    --cr-box: clamp(380px, calc(100svh - 380px), 760px);   /* fits the screen below the filters, so the pager is always in view */
+}
+
+/* ---------- table card ---------- */
+#a-custrec .cr-meta {
+    min-height: 20px;           /* reserved, so the line appearing does not push the table */
+    margin: 0 0 10px;
+    font-size: 13px;
+}
+
+/* the box never changes size: loading, rows, empty and error all live inside it */
+#a-custrec .cr-box {
+    position: relative;
+    height: var(--cr-box);
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--r, 10px);
+    background: var(--surface);
+}
+
+#a-custrec .cr-scroll {
+    height: 100%;
+    overflow: auto;
+    overscroll-behavior: auto;   /* like the other admin tables: at the end of the rows the wheel moves the page */
+    -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: stable;
+}
+
+#a-custrec .cr-tbl {
+    width: 100%;
+    min-width: 1180px;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+#a-custrec .cr-tbl thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 38px;
+    padding: 0 12px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mut);
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+}
+
+#a-custrec .cr-tbl td {
+    padding: 0 12px;
+    vertical-align: middle;
+    white-space: normal;
+    border-bottom: 1px solid var(--dove);
+}
+
+#a-custrec .cr-r > td {
+    height: var(--cr-row);
+    overflow: hidden;
+}
+
+#a-custrec .cr-r:hover > td {
+    background: color-mix(in srgb, var(--dove) 55%, transparent);
+}
+
+#a-custrec .c-amt  { width: 110px; text-align: right; }
+
+/* account tag: Guest has no username, a registered customer shows @username */
+#a-custrec .cr-tag {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-top: 2px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 18px;
+    vertical-align: middle;
+    color: var(--mut);
+    background: var(--dove);
+}
+
+#a-custrec .cr-tag.guest {
+    color: var(--warn);
+    background: var(--warn-bg);
+    font-weight: 600;
+}
+
+#a-custrec .cr-chip {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mut);
+    background: var(--dove);
+    vertical-align: middle;
+}
+
+/* the chip takes the colour of its category */
+#a-custrec [data-cat="Booking"] .cr-chip  { color: var(--info); background: var(--info-bg); }
+
+#a-custrec [data-cat="Arrival"] .cr-chip  { color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); }
+
+#a-custrec [data-cat="Add-ons"] .cr-chip  { color: var(--ink);  background: var(--btn); }
+
+#a-custrec [data-cat="Payments"] .cr-chip { color: var(--ok);   background: var(--ok-bg); }
+
+#a-custrec [data-cat="Problems"] .cr-chip { color: var(--bad);  background: var(--bad-bg); }
+
+#a-custrec .c-amt b {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+#a-custrec .cr-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 16px;
+    text-align: center;
+}
+
+#a-custrec .cr-state .empty {
+    margin: 0;
+}
+
+#a-custrec .cr-state .sk-fail {
+    max-width: 460px;
+    justify-content: center;
+}
+
+/* ---------- pager: always present, so nothing moves when there is one page or many ---------- */
+#a-custrec .cr-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    margin-top: 12px;
+}
+
+/* ---------- motion (consistent with the other tabs; off when the visitor asks for reduced motion) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+    #a-custrec.on .rp-bar {
+        animation: riseIn .4s var(--ease) backwards;
+    }
+
+    #a-custrec.on .cr-card {
+        animation: riseIn .4s .06s var(--ease) backwards;
+    }
+}
+
+/* ===== Customer Records table: column format of Records_Prototype.html, built on the real .cr-* table ===== */
+.b.completed {
+    background: var(--ok-bg);
+    color: var(--ok)
+}
+
+.b.issued {
+    background: var(--out-bg);
+    color: var(--out-fg)
+}
+
+#a-custrec .cr-tbl {
+    table-layout: auto;
+    width: max-content;
+    min-width: 100%
+}
+
+#a-custrec .cr-tbl th,
+#a-custrec .cr-tbl td {
+    white-space: nowrap
+}
+
+#a-custrec .cr-r>td {
+    height: 56px;
+    overflow: visible
+}
+
+#a-custrec .cr-tbl .c-amt {
+    width: auto;
+    min-width: 110px;
+    text-align: right;
+    font-variant-numeric: tabular-nums
+}
+
+#a-custrec .rc-sub {
+    display: block;
+    font-size: 12px
+}
+
+#a-custrec .rc-mono {
+    font-variant-numeric: tabular-nums
+}
+
+#a-custrec .rc-ext {
+    margin-left: 6px;
+    vertical-align: 1px
+}
+
+#a-custrec .cr-tbl .cr-tag {
+    margin: 0 0 0 8px;
+    vertical-align: 1px
+}
+
+/* Reference and Customer stay put while the other columns scroll sideways */
+#a-custrec .cr-tbl .s1,
+#a-custrec .cr-tbl .s2 {
+    position: sticky;
+    background: var(--surface)
+}
+
+#a-custrec .cr-tbl .s1 {
+    left: 0;
+    z-index: 1;
+    width: 150px;
+    min-width: 150px;
+    max-width: 150px
+}
+
+#a-custrec .cr-tbl .s2 {
+    left: 150px;
+    z-index: 1;
+    min-width: 210px;
+    border-right: 1px solid var(--line)
+}
+
+#a-custrec .cr-tbl th.s1,
+#a-custrec .cr-tbl th.s2 {
+    z-index: 4
+}
+
+#a-custrec .cr-tbl .cr-r:hover>td.s1,
+#a-custrec .cr-tbl .cr-r:hover>td.s2 {
+    background: color-mix(in srgb, var(--dove) 55%, var(--surface))
+}
+
+#a-custrec .cr-scroll.is-s .cr-tbl .s2 {
+    box-shadow: 6px 0 8px -6px #000a
+}
+
+#a-custrec .cr-tbl .cr-r.cx>td:not(.s1):not(.s2) {
+    opacity: .6
+}
+
+#a-custrec .cr-tbl .cr-r.cx>td.s1>*,
+#a-custrec .cr-tbl .cr-r.cx>td.s2>* {
+    opacity: .6
+}
+
+/* filtered totals stay in view under the rows (owner) */
+#a-custrec .cr-tbl tfoot td {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    height: auto;
+    padding: 12px;
+    font-weight: 600;
+    background: var(--field);
+    border-top: 1px solid var(--line);
+    border-bottom: 0
+}
+
+#a-custrec .cr-tbl tfoot td.s1,
+#a-custrec .cr-tbl tfoot td.s2 {
+    z-index: 3;
+    background: var(--field)
+}
+
+@media (max-width:760px) {
+    #a-custrec .cr-box {
+        height: min(70svh, 640px);
+        min-height: 0;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        background: var(--surface)
+    }
+
+    #a-custrec .cr-scroll {
+        height: 100%;
+        overflow: auto
+    }
+
+    #a-custrec .cr-tbl {
+        display: table;
+        width: max-content;
+        min-width: 100%
+    }
+
+    #a-custrec .cr-tbl tbody {
+        display: table-row-group
+    }
+
+    #a-custrec .cr-tbl thead {
+        display: table-header-group;
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto
+    }
+
+    #a-custrec .cr-r {
+        display: table-row;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none
+    }
+
+    #a-custrec .cr-r>td {
+        display: table-cell;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--dove)
+    }
+
+    #a-custrec .cr-r>td.s1,
+    #a-custrec .cr-r>td.s2 {
+        height: 56px
+    }
+}
+
+#a-custrec .cr-ps {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--mut)
+}
+
+#a-custrec .cr-ps select {
+    width: auto;
+    min-height: 34px
+}
+
+#a-custrec .cr-pgn {
+    display: flex;
+    align-items: center;
+    gap: 10px
+}
+
+#a-custrec .cr-pager {
+    flex-wrap: wrap
+}
+
+/* ===== top area copied from Records_Prototype.html: date presets, filter panel, summary cards ===== */
+#a-custrec .rp-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px
+}
+
+#a-custrec .rp-bar {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 12px
+}
+
+#a-custrec .rp-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center
+}
+
+#a-custrec .rp-pill {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 99px;
+    padding: 5px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink);
+    cursor: pointer
+}
+
+#a-custrec .rp-pill[aria-pressed=true] {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff
+}
+
+#a-custrec .rp-btn {
+    border: 1px solid var(--btn-bd);
+    background: transparent;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--ink);
+    cursor: pointer
+}
+
+#a-custrec .rp-btn:hover:not(:disabled) {
+    filter: brightness(1.15)
+}
+
+#a-custrec .rp-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed
+}
+
+#a-custrec .rp-stp {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%
+}
+
+#a-custrec .rp-rng {
+    font-weight: 600;
+    min-width: 140px;
+    text-align: center
+}
+
+#a-custrec .rp-dr input {
+    height: 30px;
+    padding: 0 10px;
+    background: var(--field);
+    border: 1px solid var(--field-bd);
+    border-radius: 8px;
+    font: inherit;
+    color: inherit
+}
+
+#a-custrec .rp-fl {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(130px, 1fr));
+    gap: 10px
+}
+
+#a-custrec .rp-f label {
+    display: block;
+    font-size: 12px;
+    color: var(--mut);
+    margin: 0 0 4px
+}
+
+#a-custrec .rp-f input,
+#a-custrec .rp-f select {
+    width: 100%;
+    height: 36px;
+    min-height: 0;
+    padding: 0 10px;
+    background: var(--field);
+    border: 1px solid var(--field-bd);
+    border-radius: 8px;
+    font: inherit;
+    color: inherit
+}
+
+#a-custrec .rp-svc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center
+}
+
+#a-custrec .rp-svc>span {
+    font-size: 12px;
+    color: var(--mut);
+    margin-right: 2px
+}
+
+#a-custrec .rp-kp {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 12px
+}
+
+#a-custrec .rp-kp .rp-card span {
+    font-size: 12px;
+    color: var(--mut);
+    display: block
+}
+
+#a-custrec .rp-kp b {
+    display: block;
+    font: 700 26px/1.15 "Bricolage Grotesque", Georgia, serif;
+    margin: 4px 0 2px
+}
+
+#a-custrec .rp-kp small {
+    color: var(--mut);
+    font-size: 12px
+}
+
+#a-custrec .rp-ok {
+    color: var(--ok)
+}
+
+@media (max-width:760px) {
+    #a-custrec .rp-fl {
+        grid-template-columns: 1fr 1fr
+    }
+
+    #a-custrec .rp-fl .rp-q {
+        grid-column: 1/-1
+    }
+}
+
+#a-custrec .cr-ps input {
+    width: 88px;
+    height: 34px;
+    min-height: 0;
+    padding: 0 8px;
+    background: var(--field);
+    border: 1px solid var(--field-bd);
+    border-radius: 8px;
+    font: inherit;
+    color: inherit
+}
+
+#a-custrec .cr-ps input[hidden] {
+    display: none
+}
+
+#a-custrec .rp-kp .rp-card b span.rp-ok {
+    display: inline;
+    font-size: inherit;
+    color: var(--ok)
+}
+
+#a-custrec .rc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap
+}
+
+#a-custrec .rp-cus {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 240px));
+    gap: 10px
+}
+
+#a-custrec .rp-cus .rp-f label {
+    font-weight: 600;
+    color: var(--ink)
+}
+
+#a-custrec .rp-cus .dp-trigger {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 10px;
+    text-align: left;
+    font-weight: 400
+}
+
+#a-custrec .rp-cus .dp-trigger .dp-val {
+    flex: 1;
+    text-align: left
+}
