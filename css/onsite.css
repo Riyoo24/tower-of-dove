@@ -433,3 +433,49 @@
 #onb.wi,#onr.wi{padding:0}
 .wi-bill{padding:16px}
 }
+/* ===== loading skeletons (js/shared/skeleton.js): same boxes as the real tiles, slots, chips and equipment cards ===== */
+.sk-wi-tile {
+    cursor: default;
+    pointer-events: none;
+    gap: 6px;
+}
+.sk-wi-tile .sk-wi-t {
+    height: 15px;
+}
+.sk-wi-tile .sk-wi-s {
+    height: 12px;
+}
+
+.slots .sk-slot {
+    height: 33px;
+    border-radius: 8px;
+    pointer-events: none;
+}
+
+.wi-cats .sk-wi-cat {
+    height: 32px;
+    border-radius: 999px;
+    pointer-events: none;
+}
+
+.wi-eq li.sk-wi-eq {
+    gap: 10px;
+    pointer-events: none;
+}
+.sk-wi-eq .sk-wi-pic {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    border-radius: 8px;
+}
+.sk-wi-eq .sk-wi-txt {
+    display: grid;
+    gap: 8px;
+    margin: 0 2px;
+}
+.sk-wi-eq .sk-wi-t {
+    height: 15px;
+}
+.sk-wi-eq .sk-row {
+    margin: 0 2px;
+}

@@ -42,6 +42,7 @@ export let BK = [],
 
 /* true once 87_booking_check_in.sql has been run (the Check in buttons only show then) */
 export let CHK_OK = false;
+export let FIRST_LOAD = false;   // true once the first full load has finished: tabs that start with a loading skeleton wait for it
 let lastSig = '', dataChanged = true;
 
 async function loadAll(poll) {
@@ -114,6 +115,7 @@ async function loadAll(poll) {
     OFR = OFR || [];
     CNT = res[6].data || {};
     notifyConnection(true);
+    FIRST_LOAD = true;
     return true;
 }
 

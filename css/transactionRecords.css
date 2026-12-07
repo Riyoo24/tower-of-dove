@@ -774,3 +774,23 @@
         grid-template-columns: repeat(2, minmax(0, 1fr))
     }
 }
+/* ===== loading skeletons (js/shared/skeleton.js): summary cards and the records table keep the real sizes ===== */
+#a-custrec .rp-kp .rp-card.sk {
+    pointer-events: none;
+}
+#a-custrec .rp-kp .sk-cr-lbl {
+    height: 12px;
+}
+#a-custrec .rp-kp .sk-cr-num {
+    height: 26px;
+    margin: 6px 0 4px;
+}
+#a-custrec .rp-kp .sk-cr-note {
+    height: 12px;
+}
+#a-custrec .cr-box > .sk-table .sk-tr {
+    height: var(--cr-row);
+}
+#a-custrec .cr-box > .sk-table .sk-th {
+    height: 44px;
+}

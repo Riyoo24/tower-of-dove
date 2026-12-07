@@ -506,7 +506,19 @@ async function onbFree(takeHold = false) {
         onbTot();
         return;
     }
-    await loadBusy(si, d, d);
+    // a slow answer shows the slot skeleton; a fast one never flashes it
+    const slow = setTimeout(() => {
+        if (window.todSkeleton && window.todSkeleton.slots)
+            $('#ob-slots').innerHTML = window.todSkeleton.slots();
+    }, 150);
+    try {
+        await loadBusy(si, d, d);
+    } catch (e) {
+        clearTimeout(slow);
+        drawSlots();
+        throw e;
+    }
+    clearTimeout(slow);
     drawSlots();   // drops a start or end time that is no longer free for this studio and date
     onbTot();
     onbPayBlocks();

@@ -14,7 +14,7 @@
    - Search, studio, channel, status and service type filter the rows. The cards, the totals row and the CSV all follow the filters.
    ===================================================================== */
 
-import { BK, CHK, CUS, DMG, EXT, PAY, RL } from './data.js';
+import { BK, CHK, CUS, DMG, EXT, FIRST_LOAD, PAY, RL } from './data.js';
 import { ACT, OWNER, dOf, emptyState, money2, num, tExact } from './helpers.js';
 import { csvDownload } from './export.js';
 import { lineIncome } from './income.js';
@@ -332,6 +332,8 @@ ACT['cr-det'] = (id, button) => {
 
 /* Called by admin/index.js after every data load and when the tab opens. */
 export function renderTransactionRecords() {
+    if (!FIRST_LOAD)   // nothing loaded yet: keep the loading skeleton (shared/skeleton.js) instead of drawing "No records"
+        return;
     REC = build();
     data();
 }

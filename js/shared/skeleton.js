@@ -179,6 +179,26 @@
             + '</div>';
     }
 
+    /* ---- Transaction Records: five summary cards and the records table (same boxes as admin/transactionRecords.js) ---- */
+    function crKpi(i) {
+        return '<div class="rp-card sk" aria-hidden="true">' + (i ? '' : SR) + bar('58%', 'sk-cr-lbl') + bar('44%', 'sk-cr-num') + bar('72%', 'sk-cr-note') + '</div>';
+    }
+    /* ---- Onsite booking / Onsite rental: studio tiles, time slots, category chips, equipment cards ---- */
+    function wiTile(i) {
+        return '<div class="wi-tile sk sk-wi-tile" aria-hidden="true">' + (i ? '' : SR) + bar(['58%', '52%', '62%', '56%'][i % 4], 'sk-wi-t') + bar('42%', 'sk-wi-s') + '</div>';
+    }
+    function wiSlots() {
+        return many(13, function (i) { return '<i class="sk sk-b sk-slot" aria-hidden="true">' + (i ? '' : SR) + '</i>'; });
+    }
+    function wiCat(i) {
+        return '<i class="sk sk-b sk-wi-cat" aria-hidden="true" style="width:' + ['52px', '88px', '104px', '96px', '80px'][i % 5] + '">' + (i ? '' : SR) + '</i>';
+    }
+    function wiEq(i) {
+        return '<li class="sk sk-wi-eq" aria-hidden="true">' + (i ? '' : SR) + '<i class="sk-b sk-wi-pic"></i>'
+            + '<div class="sk-wi-txt">' + bar('36%', 'sk-wi-s') + bar(['72%', '60%', '80%'][i % 3], 'sk-wi-t') + bar('48%', 'sk-wi-s') + '</div>'
+            + '<div class="sk-row">' + bar('30%', 'sk-wi-t') + bar('38%', 'sk-btn') + '</div></li>';
+    }
+
     var PLAN = [
         // admin
         ['#ovk', function () { return many(4, ovKpi); }],
@@ -192,6 +212,13 @@
         ['#aeq', function () { return table(6, 6); }],
         ['#arn', function () { return table(6, 6, 5); }],
         ['#apy', function () { return table(7, 6, 4); }],
+        // admin: Transaction Records, Onsite booking, Onsite rental
+        ['#cr-kp', function () { return many(5, crKpi); }],
+        ['#cr-box', function () { return table(9, 10); }],
+        ['#ob-studios', function () { return many(4, wiTile); }],
+        ['#ob-slots', wiSlots],
+        ['#or-cats', function () { return many(5, wiCat); }],
+        ['#or-eq', function () { return many(6, wiEq); }],
         ['#acu', function () { return table(6, 6); }],
         ['#stf', function () { return table(4, 3); }],
         ['#rp', function () { return table(5, 6); }],
@@ -352,7 +379,7 @@
             location.reload();
     });
 
-    window.todSkeleton = { fail: fail, avail: avail, account: accountPanel };
+    window.todSkeleton = { fail: fail, avail: avail, account: accountPanel, slots: wiSlots };
     if (found.length)
         setTimeout(fail, 25000);
 })();

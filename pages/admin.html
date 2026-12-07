@@ -58,6 +58,20 @@
         <link rel="stylesheet" href="../css/onsite.css">
         <link rel="stylesheet" href="../css/print.css" media="print">
         <script src="../js/shared/modalTop.js"></script>
+        <!-- Paint the tab named in the #hash on the very first frame, so a refresh on another tab never flashes the Overview.
+             admin/index.js removes this style once it has switched tabs itself. -->
+        <script>
+        (function () {
+            var ids = ['a-over', 'a-onb', 'a-onr', 'a-book', 'a-sess', 'a-cal', 'a-stud', 'a-eqp', 'a-rent', 'a-pay', 'a-cust', 'a-rep', 'a-custrec', 'a-audit', 'a-prof', 'a-set'];
+            var id = location.hash.slice(1);
+            if (ids.indexOf(id) < 0)
+                id = 'a-over';
+            var st = document.createElement('style');
+            st.id = 'tod-first-tab';
+            st.textContent = '#' + id + '.pg{display:block}';
+            document.head.appendChild(st);
+        })();
+        </script>
     </head>
     <body data-role="admin" data-active="a-over">
         <!-- The sidebar and mobile bar are injected by js/shared/layout.js -->
@@ -78,7 +92,7 @@
                             <div class="gs-panel" id="gs-panel" role="listbox" aria-label="Search results" hidden></div>
                         </div>
                     </div>
-                    <section id="a-over" class="pg on">
+                    <section id="a-over" class="pg">
                         <h1>Overview</h1>
                         <p class="sub">Here is what is happening right now.</p>
                         <div class="grid g4" id="ovk"></div>
@@ -213,7 +227,7 @@
                                 <section class="card wi-sec" id="or-aw">
                                     <h3>Booking</h3>
                                     <label for="or-b" class="sr">Booking</label>
-                                    <select id="or-b"></select>
+                                    <select id="or-b"><option value="">Loading bookings...</option></select>
                                     <div id="or-lw" hidden>
                                         <label for="or-lt">When is it paid?</label>
                                         <select id="or-lt">
