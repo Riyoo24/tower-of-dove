@@ -234,8 +234,9 @@ function sync() {
     if (!OWNER)
         return;
     const P = [['all', 'All dates'], ['today', 'Today'], ['yday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['custom', 'Custom range']];
-    $('#cr-pre').innerHTML = P.map(([k, l]) => `<button class="rp-pill" type="button" data-p="${k}" aria-pressed="${S.pre === k}">${l}</button>`).join('')
-        + `<span style="width:8px"></span><button class="rp-btn rp-stp" type="button" id="cr-sp" aria-label="Previous period"${nostep() ? ' disabled' : ''}>\u2039</button><span class="rp-rng" id="cr-rg" aria-live="polite">${rangeLabel()}</span><button class="rp-btn rp-stp" type="button" id="cr-sn" aria-label="Next period"${nostep() ? ' disabled' : ''}>\u203a</button>`;
+    /* two groups: the preset pills (one swipeable line on a phone) and the stepper (previous, range, next) */
+    $('#cr-pre').innerHTML = `<div class="rp-chips">${P.map(([k, l]) => `<button class="rp-pill" type="button" data-p="${k}" aria-pressed="${S.pre === k}">${l}</button>`).join('')}</div>`
+        + `<div class="rp-step"><button class="rp-btn rp-stp" type="button" id="cr-sp" aria-label="Previous period"${nostep() ? ' disabled' : ''}>\u2039</button><span class="rp-rng" id="cr-rg" aria-live="polite">${rangeLabel()}</span><button class="rp-btn rp-stp" type="button" id="cr-sn" aria-label="Next period"${nostep() ? ' disabled' : ''}>\u203a</button></div>`;
     const cus = $('#cr-cus');
     if (S.pre !== 'custom') {
         cus.innerHTML = '';

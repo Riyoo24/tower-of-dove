@@ -437,6 +437,12 @@
         overflow: visible;
     }
 
+    /* motion.css draws a red bar on the first cell of a hovered row. On a phone each row is a card, a tap leaves
+       "hover" stuck on, and the bar showed as a stray red mark beside the date. Cards have no such accent. */
+    #a-audit .al-r > td:first-child {
+        box-shadow: none;
+    }
+
     #a-audit .al-r:hover > td {
         background: none;
     }

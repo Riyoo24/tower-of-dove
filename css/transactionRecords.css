@@ -417,11 +417,23 @@
     #a-custrec .cr-tbl .cr-r>td {
         display: block;
         width: auto;
+        min-width: 0;
         max-width: none;
         height: auto;
         padding: 0;
         border: 0;
         overflow: visible
+    }
+
+    /* motion.css draws a red bar on the first cell of a hovered row. On a phone each row is a card, a tap leaves
+       "hover" stuck on, and the bar showed as a stray red mark beside the reference code. Cards have no such accent. */
+    #a-custrec .cr-tbl .cr-r>td:first-child {
+        box-shadow: none
+    }
+
+    #a-custrec .cr-tbl .c-det {
+        min-width: 0;
+        text-align: right
     }
 
     #a-custrec .cr-r:hover>td {
@@ -456,21 +468,38 @@
         max-width: none
     }
 
-    #a-custrec .cr-tbl tfoot,
-    #a-custrec .cr-tbl tfoot tr {
+    #a-custrec .cr-tbl tfoot {
         display: block
+    }
+
+    /* the filtered totals become one card: label on the left, amount on the right */
+    #a-custrec .cr-tbl tfoot tr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: var(--r, 10px);
+        background: var(--field)
     }
 
     #a-custrec .cr-tbl tfoot td {
         position: static;
-        display: none
+        display: none;
+        padding: 0;
+        border: 0;
+        background: none
     }
 
     #a-custrec .cr-tbl tfoot td.c-ref,
     #a-custrec .cr-tbl tfoot td.c-tot {
-        display: inline-block;
-        width: 50%;
-        max-width: none
+        display: block;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        padding: 0;
+        overflow: visible
     }
 }
 
@@ -518,6 +547,20 @@
     flex-wrap: wrap;
     gap: 8px;
     align-items: center
+}
+
+#a-custrec .rp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center
+}
+
+#a-custrec .rp-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 8px
 }
 
 #a-custrec .rp-pill {
