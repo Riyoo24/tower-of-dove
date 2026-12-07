@@ -37,8 +37,8 @@
 
 #a-custrec .cr-tbl {
     width: 100%;
-    min-width: 1180px;
-    table-layout: fixed;
+    min-width: 0;
+    table-layout: auto;
     border-collapse: collapse;
 }
 
@@ -179,32 +179,18 @@
     color: var(--out-fg)
 }
 
-#a-custrec .cr-tbl {
-    table-layout: auto;
-    width: max-content;
-    min-width: 100%
-}
-
-#a-custrec .cr-tbl th,
-#a-custrec .cr-tbl td {
-    white-space: nowrap
-}
-
-#a-custrec .cr-r>td {
-    height: 56px;
-    overflow: visible
-}
-
 #a-custrec .cr-tbl .c-amt {
     width: auto;
-    min-width: 110px;
     text-align: right;
     font-variant-numeric: tabular-nums
 }
 
 #a-custrec .rc-sub {
     display: block;
-    font-size: 12px
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
 }
 
 #a-custrec .rc-mono {
@@ -221,49 +207,159 @@
     vertical-align: 1px
 }
 
-/* Reference and Customer stay put while the other columns scroll sideways */
-#a-custrec .cr-tbl .s1,
-#a-custrec .cr-tbl .s2 {
-    position: sticky;
+/* column widths: shares of the card, so spare room is spread over every column and nothing scrolls sideways.
+   max-width:0 lets long text truncate instead of widening the table; Details is only as wide as its button. */
+#a-custrec .cr-tbl thead th,
+#a-custrec .cr-tbl .cr-r>td,
+#a-custrec .cr-tbl tfoot td {
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis
+}
+
+#a-custrec .c-ref { width: 14%; }
+#a-custrec .c-cus { width: 21%; }
+#a-custrec .c-chn { width: 9%; }
+#a-custrec .c-svc { width: 16%; }
+#a-custrec .c-stu { width: 9%; }
+#a-custrec .c-dat { width: 12%; }
+#a-custrec .c-sta { width: 10%; }
+#a-custrec .c-tot { width: 8%; min-width: 120px; padding-right: 20px; white-space: nowrap; }
+#a-custrec .cr-tbl .c-det { width: 1%; min-width: 104px; max-width: none; text-align: right; white-space: nowrap; overflow: visible; }
+
+#a-custrec .cr-tbl .cr-r>td {
+    height: 60px;
+    overflow: hidden
+}
+
+#a-custrec .cr-tbl .cr-r>td.c-tot {
+    overflow: visible
+}
+
+#a-custrec .cr-tbl .c-ref .ref-static,
+#a-custrec .cr-tbl .c-cus b {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+#a-custrec .cr-tbl .c-cus .cr-tag {
+    margin: 2px 0 0
+}
+
+#a-custrec .cr-tbl .c-svc .cr-chip {
+    max-width: 100%
+}
+
+#a-custrec .cr-tbl .cr-r.cx>td {
+    opacity: .6
+}
+
+#a-custrec .cr-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0)
+}
+
+/* ---------- Details row: opens right under the record, same look as the Audit Trail ---------- */
+#a-custrec .cr-d>td {
+    padding: 0;
+    background: var(--field)
+}
+
+#a-custrec .cr-det-in {
+    padding: 16px 20px 18px;
+    border-left: 3px solid var(--brand)
+}
+
+#a-custrec .cr-det-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 20px 32px;
+    align-items: start
+}
+
+#a-custrec .cr-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 24px;
+    margin: 0
+}
+
+#a-custrec .cr-facts .wide {
+    grid-column: 1 / -1
+}
+
+#a-custrec .cr-facts dt,
+#a-custrec .cr-sum dt {
+    margin: 0 0 3px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--mut)
+}
+
+#a-custrec .cr-facts dd {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.35;
+    overflow-wrap: anywhere
+}
+
+/* payment breakdown: its own panel, amounts line up on the right */
+#a-custrec .cr-sum {
+    margin: 0;
+    padding: 4px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r, 10px);
     background: var(--surface)
 }
 
-#a-custrec .cr-tbl .s1 {
-    left: 0;
-    z-index: 1;
-    width: 150px;
-    min-width: 150px;
-    max-width: 150px
+#a-custrec .cr-sum>div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--dove)
 }
 
-#a-custrec .cr-tbl .s2 {
-    left: 150px;
-    z-index: 1;
-    min-width: 210px;
-    border-right: 1px solid var(--line)
+#a-custrec .cr-sum dt {
+    margin: 0
 }
 
-#a-custrec .cr-tbl th.s1,
-#a-custrec .cr-tbl th.s2 {
-    z-index: 4
+#a-custrec .cr-sum dd {
+    margin: 0;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap
 }
 
-#a-custrec .cr-tbl .cr-r:hover>td.s1,
-#a-custrec .cr-tbl .cr-r:hover>td.s2 {
-    background: color-mix(in srgb, var(--dove) 55%, var(--surface))
+#a-custrec .cr-sum>.cr-sum-t {
+    border-bottom: 0
 }
 
-#a-custrec .cr-scroll.is-s .cr-tbl .s2 {
-    box-shadow: 6px 0 8px -6px #000a
+#a-custrec .cr-sum-t dt {
+    font-weight: 600;
+    color: var(--ink)
 }
 
-#a-custrec .cr-tbl .cr-r.cx>td:not(.s1):not(.s2) {
-    opacity: .6
+#a-custrec .cr-sum-t dd {
+    font-size: 16px;
+    font-weight: 700
 }
 
-#a-custrec .cr-tbl .cr-r.cx>td.s1>*,
-#a-custrec .cr-tbl .cr-r.cx>td.s2>* {
-    opacity: .6
+#a-custrec .cr-note {
+    margin: 14px 0 0;
+    font-size: 13px
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #a-custrec .cr-d:not([hidden]) .cr-det-in {
+        animation: riseIn .25s var(--ease) backwards
+    }
 }
 
 /* filtered totals stay in view under the rows (owner) */
@@ -279,62 +375,102 @@
     border-bottom: 0
 }
 
-#a-custrec .cr-tbl tfoot td.s1,
-#a-custrec .cr-tbl tfoot td.s2 {
-    z-index: 3;
-    background: var(--field)
-}
-
-@media (max-width:760px) {
+@media (max-width:980px) {
     #a-custrec .cr-box {
-        height: min(70svh, 640px);
-        min-height: 0;
-        overflow: hidden;
-        border: 1px solid var(--line);
-        background: var(--surface)
-    }
-
-    #a-custrec .cr-scroll {
-        height: 100%;
-        overflow: auto
-    }
-
-    #a-custrec .cr-tbl {
-        display: table;
-        width: max-content;
-        min-width: 100%
-    }
-
-    #a-custrec .cr-tbl tbody {
-        display: table-row-group
-    }
-
-    #a-custrec .cr-tbl thead {
-        display: table-header-group;
-        position: static;
-        width: auto;
         height: auto;
+        min-height: 0;
         overflow: visible;
-        clip: auto
-    }
-
-    #a-custrec .cr-r {
-        display: table-row;
-        margin: 0;
-        padding: 0;
         border: 0;
         background: none
     }
 
-    #a-custrec .cr-r>td {
-        display: table-cell;
-        padding: 0 12px;
-        border-bottom: 1px solid var(--dove)
+    #a-custrec .cr-scroll {
+        height: auto;
+        overflow: visible
     }
 
-    #a-custrec .cr-r>td.s1,
-    #a-custrec .cr-r>td.s2 {
-        height: 56px
+    #a-custrec .cr-tbl,
+    #a-custrec .cr-tbl tbody {
+        display: block;
+        width: 100%
+    }
+
+    #a-custrec .cr-tbl thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0)
+    }
+
+    #a-custrec .cr-tbl .cr-r {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 12px;
+        margin-bottom: 10px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: var(--r, 10px);
+        background: var(--surface)
+    }
+
+    #a-custrec .cr-tbl .cr-r>td {
+        display: block;
+        width: auto;
+        max-width: none;
+        height: auto;
+        padding: 0;
+        border: 0;
+        overflow: visible
+    }
+
+    #a-custrec .cr-r:hover>td {
+        background: none
+    }
+
+    #a-custrec .cr-tbl .c-ref { grid-column: 1; grid-row: 1; }
+    #a-custrec .cr-tbl .c-sta { grid-column: 2; grid-row: 1; text-align: right; }
+    #a-custrec .cr-tbl .c-cus { grid-column: 1 / -1; grid-row: 2; }
+    #a-custrec .cr-tbl .c-svc { grid-column: 1; grid-row: 3; }
+    #a-custrec .cr-tbl .c-chn { grid-column: 2; grid-row: 3; text-align: right; }
+    #a-custrec .cr-tbl .c-stu { grid-column: 1; grid-row: 4; }
+    #a-custrec .cr-tbl .c-dat { grid-column: 2; grid-row: 4; text-align: right; }
+    #a-custrec .cr-tbl .c-tot { grid-column: 1; grid-row: 5; text-align: left; align-self: center; }
+    #a-custrec .cr-tbl .c-det { grid-column: 2; grid-row: 5; }
+
+    #a-custrec .cr-tbl .cr-d {
+        display: block;
+        margin: -4px 0 10px;
+        border: 1px solid var(--line);
+        border-radius: var(--r, 10px);
+        background: var(--field)
+    }
+
+    #a-custrec .cr-tbl .cr-d[hidden] {
+        display: none
+    }
+
+    #a-custrec .cr-tbl .cr-d>td {
+        display: block;
+        width: auto;
+        max-width: none
+    }
+
+    #a-custrec .cr-tbl tfoot,
+    #a-custrec .cr-tbl tfoot tr {
+        display: block
+    }
+
+    #a-custrec .cr-tbl tfoot td {
+        position: static;
+        display: none
+    }
+
+    #a-custrec .cr-tbl tfoot td.c-ref,
+    #a-custrec .cr-tbl tfoot td.c-tot {
+        display: inline-block;
+        width: 50%;
+        max-width: none
     }
 }
 
@@ -578,4 +714,20 @@
 #a-custrec .rp-cus .dp-trigger .dp-val {
     flex: 1;
     text-align: left
+}
+
+@media (max-width:980px) {
+    #a-custrec .cr-det-in {
+        padding: 14px
+    }
+
+    #a-custrec .cr-det-grid {
+        grid-template-columns: minmax(0, 1fr)
+    }
+}
+
+@media (max-width:520px) {
+    #a-custrec .cr-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
 }
