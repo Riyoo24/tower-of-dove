@@ -199,6 +199,73 @@
             + '<div class="sk-row">' + bar('30%', 'sk-wi-t') + bar('38%', 'sk-btn') + '</div></li>';
     }
 
+    /* ---- Reports: tab rows, then the title card, four number cards and a table (same boxes as admin/reports.js) ---- */
+    function rpTabs(n) {
+        return bar('44px', 'sk-h') + many(n, function (i) { return bar(['58px', '70px', '84px', '104px', '92px'][i % 5], 'sk-tabpill'); });
+    }
+    function rpBody() {
+        return '<div class="card sk" aria-hidden="true">' + SR + '<div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">'
+            + '<div style="min-width:0;flex:1 1 320px">' + bar('26%', 'sk-h') + bar('64%') + '</div>'
+            + '<div class="sk-row">' + bar('112px', 'sk-btn') + bar('112px', 'sk-btn') + '</div></div></div>'
+            + '<div class="grid g4" style="margin-top:16px" aria-hidden="true">' + many(4, ovKpi) + '</div>'
+            + '<div class="card" style="margin-top:16px">' + table(5, 6) + '</div>';
+    }
+
+    /* ---- Calendar: toolbar, date title and the Day grid of four studios (same boxes as admin/calendar.js, 12 hours of 52px) ---- */
+    function calBoard() {
+        var blocks = [[10, 70], [150, 104], [330, 52], [28, 52], [210, 70], [400, 104], [90, 52], [270, 70]];
+        var cols = many(4, function (c) {
+            var b = '';
+            [c * 2, c * 2 + 1].forEach(function (k) {
+                var q = blocks[k % blocks.length];
+                b += '<i class="sk-b" style="position:absolute;left:6px;right:6px;top:' + q[0] + 'px;height:' + q[1] + 'px;border-radius:8px"></i>';
+            });
+            return '<div class="cal-col"><div class="cal-colh" aria-hidden="true">' + bar(['58%', '52%', '62%', '56%'][c], 'sk-h') + bar('44%') + '</div>'
+                + '<div class="cal-plot" style="height:624px">' + b + '</div></div>';
+        });
+        var hrs = many(12, function () { return '<span style="height:52px">' + bar('34px') + '</span>'; });
+        return '<div class="sk" role="status" aria-label="Loading the calendar">' + SR
+            + '<div class="cal-bar" aria-hidden="true"><div class="cal-nav">' + bar('34px', 'sk-btn') + bar('62px', 'sk-btn') + bar('34px', 'sk-btn') + bar('140px', 'sk-btn') + '</div>'
+            + bar('128px', 'sk-btn') + bar('96px', 'sk-btn') + '<span style="margin-left:auto">' + bar('104px', 'sk-btn') + '</span></div>'
+            + '<div class="row cal-title" style="justify-content:flex-start;gap:14px" aria-hidden="true">' + bar('220px', 'sk-h') + bar('300px') + '</div>'
+            + '<div class="tw cal-scroll" aria-hidden="true"><div class="cal-day" style="--n:4;--row:52px">'
+            + '<div class="cal-time"><div class="cal-colh"><b>&nbsp;</b><span>&nbsp;</span></div><div class="cal-hours">' + hrs + '</div></div>' + cols + '</div></div></div>';
+    }
+    /* ---- Audit Trail: same table as admin/audit.js draws while it loads (25 rows of 6 cells) ---- */
+    function auditRows() {
+        return '<div class="sk sk-table al-sk" role="status" aria-label="Loading the audit trail">' + SR
+            + '<div class="sk-tr sk-th" aria-hidden="true">' + many(6, function () { return bar('52%'); }) + '</div>'
+            + many(25, function (r) {
+                return '<div class="sk-tr" aria-hidden="true">' + many(6, function (c) { return bar(W[(r * 3 + c * 5) % W.length]); }) + '</div>';
+            }) + '</div>';
+    }
+
+    /* ---- Equipment Management: the real table (same headings, 52px thumbnail rows), cells shimmer ---- */
+    function eqTable() {
+        var heads = ['Equipment', 'Category', 'Owned', 'Out of service', 'Avail.', 'In use', 'Add-on price', 'Outside price', 'Rent options', 'Status', '<span class="eq-sr">More actions</span>'];
+        var row = function (r) {
+            return '<tr aria-hidden="true">'
+                + '<td><div class="eqc"><i class="sk-b" style="width:52px;height:52px;border-radius:8px;flex:none"></i><div style="flex:1;min-width:0">'
+                + bar(['78%', '64%', '86%', '70%'][r % 4], 'sk-h') + '<div style="height:6px"></div>' + bar(['56%', '72%', '48%', '62%'][r % 4]) + '</div></div></td>'
+                + '<td>' + bar('70%') + '</td><td>' + bar('24px') + '</td><td>' + bar('24px') + '</td><td>' + bar('24px') + '</td><td>' + bar('24px') + '</td>'
+                + '<td>' + bar('80%') + '</td><td>' + bar('80%') + '</td>'
+                + '<td><div class="stk">' + bar('64px', 'sk-pill') + bar('64px', 'sk-pill') + '</div></td>'
+                + '<td>' + bar('64px', 'sk-pill') + '</td><td>' + bar('28px', 'sk-pill') + '</td></tr>';
+        };
+        return '<div class="tw sk" role="status" aria-label="Loading equipment">' + SR + '<table><thead><tr>'
+            + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + many(7, row) + '</tbody></table></div>';
+    }
+    /* ---- Studio management: the real studio card (photo, name + badge, text, size line, price + grip, three buttons) ---- */
+    function studioCard(i) {
+        return '<div class="card sx-card sk" aria-hidden="true">' + (i ? '' : SR)
+            + '<div class="ph sk-b"></div>'
+            + '<div class="row">' + bar('46%', 'sk-h') + bar('64px', 'sk-pill') + '</div>'
+            + '<p class="mut">' + bar('92%') + '</p>'
+            + '<div class="mut sx-meta">' + bar('34%') + bar('46%') + '</div>'
+            + '<div class="sx-foot"><div class="sx-top">' + bar('28%', 'sk-h') + bar('72px', 'sk-btn') + '</div>'
+            + '<div class="sx-act">' + many(3, function () { return bar('100%', 'sk-btn'); }) + '</div></div></div>';
+    }
+
     var PLAN = [
         // admin
         ['#ovk', function () { return many(4, ovKpi); }],
@@ -208,9 +275,9 @@
         ['#ovl', function () { return many(8, ovRow); }],         // Needs attention always has 8 rows
         ['#abk', function () { return table(7, 7, 5); }],
         ['#asess', function () { return many(2, panel); }],
-        ['#ast', function () { return many(3, card); }],
-        ['#aeq', function () { return table(6, 6); }],
-        ['#arn', function () { return table(6, 6, 5); }],
+        ['#ast', function () { return many(4, studioCard); }],
+        ['#aeq', eqTable],
+        ['#arn', function () { return '<div class="card">' + table(7, 7, 5) + '</div>'; }],   // same boxes as Bookings: a card with filter tabs and a 7-column table
         ['#apy', function () { return table(7, 6, 4); }],
         // admin: Transaction Records, Onsite booking, Onsite rental
         ['#cr-kp', function () { return many(5, crKpi); }],
@@ -221,7 +288,11 @@
         ['#or-eq', function () { return many(6, wiEq); }],
         ['#acu', function () { return table(6, 6); }],
         ['#stf', function () { return table(4, 3); }],
-        ['#rp', function () { return table(5, 6); }],
+        ['#cal', calBoard],
+        ['#aud', auditRows],
+        ['#rp-p', function () { return rpTabs(4); }, true],   // Reports: the "Period" tabs
+        ['#rp-t', function () { return rpTabs(5); }, true],   // Reports: the "Report" tabs
+        ['#rp', rpBody],
         // customer
         ['#cs', function () { return many(4, roomTab); }],            // the four room tabs of Book a studio
         ['#eq', function () { return many(6, card); }],
