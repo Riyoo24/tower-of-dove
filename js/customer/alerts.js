@@ -178,7 +178,7 @@ export function checkReminders() {
             if (start > now && start - now <= 2 * HOUR)
                 once(`h2:${b.ref}:${b.startAt}`, { title: `Your session starts in ${mins(start - now)}`, sub: `${where}. Balance ${peso(b.balanceDue)} due at the studio. If you have not arrived and paid by ${relClock(rel)}, your slot is released.`, tab: 'my-bookings', good: true, ms: 30000 });
             if (rel > now && rel - now <= 5 * MIN && now >= start)
-                once(`rw:${b.ref}:${rel}`, { title: `We will release your slot at ${relClock(rel)}`, sub: `Your balance of ${peso(b.balanceDue)} is not paid yet. Come to the studio, or tap I'm running late in My bookings, or call us.`, tab: 'my-bookings', ms: 0 });
+                once(`rw:${b.ref}:${rel}`, { title: `We will release your slot at ${relClock(rel)}`, sub: `Your balance of ${peso(b.balanceDue)} is not paid yet. Come to the studio, or tap Hold my slot 15 min in My bookings, or call us.`, tab: 'my-bookings', ms: 0 });
         }
         // 2. the 24-hour cutoff for Reschedule and Cancel
         if (['Pending', 'Confirmed'].includes(b.status) && start > now) {

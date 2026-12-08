@@ -1074,15 +1074,15 @@ function confirmCancelRental(ref) {
     };
 }
 
-/* "I'm running late" on an outside rental: one extra 15 minutes (database: customer_running_late_rental). The return time stays the same. */
+/* "Hold my gear 15 min" on an outside rental: one extra 15 minutes (database: customer_running_late_rental). The return time stays the same. */
 async function confirmRentalLate(btn) {
     const ref = btn.dataset.rlate;
     if (btn.dataset.busy)
         return;
     const ok = await askConfirm({
-        title: 'Tell the studio you are running late?',
+        title: 'Hold your gear for 15 more minutes?',
         message: `${ref} will be held for 15 more minutes. You can do this once. Your return time stays the same, so a late pick-up means less time with the gear. Pay the balance when you arrive.`,
-        ok: 'Yes, I am running late',
+        ok: 'Yes, hold my gear',
         cancel: 'Never mind'
     });
     if (!ok)

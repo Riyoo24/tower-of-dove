@@ -14,7 +14,7 @@ import { focusRows, rowMark } from './jump.js';
 import { photoBtn } from '../shared/imageViewer.js';
 import { listGcashProofs } from '../shared/gcashProof.js';
 import { lateFeeTrail } from './trail.js';
-import { rentalCheckInOf, rentalCheckInReady, rentalReleaseLine, rentalReleaseMenuItems } from './rentalNoShow.js';
+import { rentalCheckInOf, rentalCheckInReady, rentalPickupPending, rentalReleaseLine, rentalReleaseMenuItems } from './rentalNoShow.js';
 import { showStockShortage } from './equipment.js';
 import { handoffWarnings, waitingForItem } from './handoff.js';
 import { customerChose, equipmentImages, replacementPending, followUpOffer, groupByCategory, groupHeading, openOffersOfRental, outOfStockPending, paymentUnchecked, picHtml, shortOf, swapActions } from './swapOffer.js';
@@ -231,7 +231,10 @@ const rnBadge = g => {
     // equipment ordered with the booking: its balance is the booking's, so say so on hover
     const withBooking = g.type === 'Add-on' && g.booking && num(g.lines[0].down_payment) <= 0;
     const tip = withBooking ? ` title="Remaining balance of booking ${esc(g.booking)} (studio time and the equipment ordered with it), collected before the session starts. Equipment added later has its own row."` : '';
-    return (bal > 0.005 ? `<span class="b balancedue"${tip}>Balance ${money(bal)}</span>` : badge('Fully Paid')) + offerChip + tight + rentalReleaseLine(g);   // 111_rental_no_show.sql: countdown / check-in of an outside rental
+    // the countdown chip (outside rental past its pick-up time, customer not arrived) takes the Balance badge's place; marked arrived: Balance shows again
+    const rel = rentalReleaseLine(g), pick = rentalPickupPending(g);
+    const balChip = rel ? '' : bal > 0.005 ? `<span class="b balancedue"${tip}${pick ? ` data-rn-pick="${esc(pick)}"` : ''}>Balance ${money(bal)}</span>` : badge('Fully Paid');
+    return balChip + offerChip + tight + rel;   // 111_rental_no_show.sql: countdown / check-in of an outside rental
 };
 
 /* What the customer still has to pay before the equipment is handed over.

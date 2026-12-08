@@ -5,7 +5,7 @@
    slot and its add-ons. This file shows that rule to the customer:
      - the line added to the booking terms checkbox,
      - "Arrive by 3:00 PM / Balance due / Slot released at 3:15 PM" and, from the start time, "Slot held until 3:15 PM"
-       with the "I'm running late" button (one time, +15 minutes, the session still ends on time),
+       with the "Hold my slot 15 min" button (one time, +15 minutes, the session still ends on time),
      - for a cancelled no-show: what happened and a "Book again" button.
    Without the migration nothing is shown and the page works as before.
    RPC: no_show_grace_minutes, my_booking_release, customer_running_late
@@ -74,7 +74,7 @@ export function releaseNote(b, now = Date.now()) {
     const start = new Date(b.startAt).getTime(), release = new Date(rel.releaseAt).getTime();
     const bal = `Balance <b>${peso(b.balanceDue)}</b> due at the studio`;
     const late = !rel.lateUsed && release > now && now >= start - 2 * HOUR
-        ? ` <button type="button" class="btn sm line" data-late="${esc(b.ref)}">I'm running late</button>` : '';
+        ? ` <button type="button" class="btn sm line" data-late="${esc(b.ref)}">Hold my slot 15 min</button>` : '';
     if (release <= now)
         return `<b>Your slot is being released.</b> ${bal}. Please call the studio if you are on your way.`;
     if (now < start)
@@ -82,7 +82,7 @@ export function releaseNote(b, now = Date.now()) {
     return `<b>Slot held until ${clock(release)}.</b> ${bal}.${rel.lateUsed ? ' You already used your extra 15 minutes.' : ''}${late}`;
 }
 
-/* "I'm running late": one extra 15 minutes. Resolves to the new release time, or throws the database's message. */
+/* "Hold my slot 15 min": one extra 15 minutes. Resolves to the new release time, or throws the database's message. */
 export async function runningLate(ref) {
     const { data, error } = await sb.rpc('customer_running_late', { p_booking_ref: ref });
     if (error)
@@ -142,7 +142,7 @@ export function rentalReleaseNote(o, now = Date.now()) {
     const start = new Date(o.lines[0].pickup).getTime(), release = new Date(rel.releaseAt).getTime();
     const bal = `Balance <b>${peso(owes)}</b> due at pick-up`;
     const late = !rel.lateUsed && release > now && now >= start - 2 * HOUR
-        ? ` <button type="button" class="btn sm line" data-rlate="${esc(o.rentalRef)}">I'm running late</button>` : '';
+        ? ` <button type="button" class="btn sm line" data-rlate="${esc(o.rentalRef)}">Hold my gear 15 min</button>` : '';
     if (release <= now)
         return `<b>Your rental is being released.</b> ${bal}. Please call the studio if you are on your way.`;
     if (now < start)
@@ -150,7 +150,7 @@ export function rentalReleaseNote(o, now = Date.now()) {
     return `<b>Gear held until ${clock(release)}.</b> ${bal}.${rel.lateUsed ? ' You already used your extra 15 minutes.' : ''}${late}`;
 }
 
-/* "I'm running late" for an outside rental: one extra 15 minutes. Resolves to the new release time, or throws the database's message. */
+/* "Hold my gear 15 min" for an outside rental: one extra 15 minutes. Resolves to the new release time, or throws the database's message. */
 export async function runningLateRental(ref) {
     const { data, error } = await sb.rpc('customer_running_late_rental', { p_rental_ref: ref });
     if (error)

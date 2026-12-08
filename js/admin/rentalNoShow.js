@@ -16,8 +16,8 @@
 
 import { afterAction } from './bookings.js';
 import { RCHK, RCHK_OK, RREL } from './data.js';
-import { ACT, CONFIRM, OWNER, dlg, run, showDlg, tExact } from './helpers.js';
-import { groups } from './rentals.js';
+import { ACT, CONFIRM, OWNER, dlg, money, run, showDlg, tExact } from './helpers.js';
+import { groups, renderRentals, rentalBalance } from './rentals.js';
 import { sb } from '../config/supabaseClient.js';
 import { btnBusy, btnReset, btnSuccess } from '../shared/btnState.js';
 import { $, esc, shortDate, toast } from '../shared/utils.js';
@@ -53,25 +53,37 @@ export function rentalArrivalText(g) {
     return `${tExact(c.checked_in_at)}, ${when}`;
 }
 
-/* The chip shown in the Status cell of an Approved outside rental, next to the Balance badge. ONE short chip, never stacked,
+/* The chip shown in the Status cell of an Approved outside rental, in place of the Balance badge. ONE short chip, never stacked,
    so the table keeps its width:
    - "12 min left" once the pick-up time has come (like a booking): amber, red in the last 5 minutes, ticks every minute.
      The release time and the hold note are in its tooltip,
-   Nothing once the customer has arrived (the countdown has stopped).
+   Nothing once the customer has arrived (the countdown has stopped, the Balance badge shows again).
    Empty before the pick-up time, when nothing is due, or when the migration is not installed. */
 const leftText = ms => ms <= 0 ? 'Releasing' : ms <= 6e4 ? '< 1 min left' : `${Math.ceil(ms / 6e4)} min left`;
 
+/* The release record of an Approved outside rental whose customer has not arrived yet (null otherwise). */
+function openRelease(g) {
+    if (!rentalCheckInReady() || !isOutsideApproved(g) || rentalCheckInOf(g.ref))   // arrived: the countdown has stopped
+        return null;
+    return rentalReleaseOf(g.ref);
+}
+
+/* The countdown chip REPLACES the Balance badge in the Status cell (the balance is in the chip's tooltip).
+   Once the customer is marked as arrived the chip is gone and the Balance badge shows again. */
 export function rentalReleaseLine(g, now = Date.now()) {
-    if (!rentalCheckInReady() || !isOutsideApproved(g))
-        return '';
-    if (rentalCheckInOf(g.ref))   // arrived: no chip (the countdown has stopped)
-        return '';
-    const r = rentalReleaseOf(g.ref);
+    const r = openRelease(g);
     if (!r || !started(g, now))   // nothing before the pick-up time: the release is not near yet
         return '';
     const ms = new Date(r.release_at).getTime() - now;
-    const tip = `Released at ${clock(r.release_at)} unless the balance is paid.${r.hold_count > 0 ? ` Held${r.hold_note ? ': ' + r.hold_note : ''}.` : ''}`;
+    const bal = rentalBalance(g);
+    const tip = `${bal > 0.005 ? `Balance ${money(bal)} to collect. ` : ''}Released at ${clock(r.release_at)} unless the balance is paid.${r.hold_count > 0 ? ` Held${r.hold_note ? ': ' + r.hold_note : ''}.` : ''}`;
     return ` <span class="b ${ms <= 5 * 6e4 ? 'rejected' : 'pending'}" style="white-space:nowrap" data-rn-rel="${esc(r.release_at)}" title="${esc(tip)}">${leftText(ms)}</span>`;
+}
+
+/* The pick-up time of a rental whose countdown chip has not started yet ('' otherwise). The Balance badge carries it
+   (data-rn-pick), so the table is redrawn by itself when the pick-up time comes and the chip takes the badge's place. */
+export function rentalPickupPending(g, now = Date.now()) {
+    return openRelease(g) && !started(g, now) ? g.lines[0].pickup_date : '';
 }
 
 /* The Mark arrived, Hold and Release choices of the Actions menu (empty when there is nothing to release). */
@@ -104,6 +116,9 @@ setInterval(() => {
         el.classList.toggle('rejected', ms <= 5 * 6e4);
         el.classList.toggle('pending', ms > 5 * 6e4);
     });
+    // a pick-up time has come: redraw so the countdown chip replaces the Balance badge
+    if ([...document.querySelectorAll('[data-rn-pick]')].some(el => new Date(el.dataset.rnPick).getTime() <= now))
+        renderRentals();
 }, 60000);
 
 /* ---- Mark arrived ---- */

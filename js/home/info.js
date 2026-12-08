@@ -27,7 +27,7 @@ const before = () => [
 
 const faq = () => [
     ['Do I need an account to book?',
-        '<p>No. You can book a room as a guest and look it up later with your reference code. An account is needed to rent gear to take outside, to extend a session, and to use the &ldquo;I&rsquo;m running late&rdquo; button. If you book as a guest, you can register afterwards to keep the booking in your account.</p>'],
+        '<p>No. You can book a room as a guest and look it up later with your reference code. An account is needed to rent gear to take outside, to extend a session, and to use the &ldquo;Hold my slot 15 min&rdquo; button. If you book as a guest, you can register afterwards to keep the booking in your account.</p>'],
     ['How do I pay?',
         '<p>By GCash. Scan the studio&rsquo;s QR code, then enter the reference number and attach your screenshot. You choose a 50% down payment or full payment. Your booking stays <b>Pending</b> until staff verify the payment, and you get a receipt by email.</p>'],
     ['How long is my time slot held?',
@@ -37,11 +37,11 @@ const faq = () => [
     ['Can I get a refund if I cancel?',
         `<p>No. The down payment (or full payment) is non-refundable once a booking is cancelled. If your plans change, reschedule instead: you can move a booking to another open time up to ${RULES.cutoffHours} hours before it starts.</p>`],
     ['What happens if I am late?',
-        `<p>Your slot is held for ${GRACE} minutes after your start time. After that, the booking is cancelled and the slot is released. Logged-in customers can press <b>I&rsquo;m running late</b> in My bookings once to get 15 more minutes. Your session still ends at its booked time.</p>`],
+        `<p>Your slot is held for ${GRACE} minutes after your start time. After that, the booking is cancelled and the slot is released. Logged-in customers can press <b>Hold my slot 15 min</b> in My bookings, from 2 hours before the start time, once to get 15 more minutes. Your session still ends at its booked time.</p>`],
     ['Can I extend my session?',
         '<p>Yes, if you are logged in and the hours after your session are free. Open <b>My bookings</b>, choose <b>Actions</b>, then <b>Extend</b>. You pay 50% (or all) of the extra time by GCash and the rest at the studio.</p>'],
     ['What if I am late to pick up rented gear?',
-        `<p>An outside rental with a balance to pay at pick-up is held for ${GRACE} minutes after your pick-up time. After that, the rental is cancelled, the gear is released for other customers and the down payment is non-refundable. Logged-in customers can press <b>I&rsquo;m running late</b> in My rental once to get 15 more minutes. Your return time does not change.</p>`],
+        `<p>An outside rental with a balance to pay at pick-up is held for ${GRACE} minutes after your pick-up time. After that, the rental is cancelled, the gear is released for other customers and the down payment is non-refundable. Logged-in customers can press <b>Hold my gear 15 min</b> in My rental, from 2 hours before the pick-up time, once to get 15 more minutes. Your return time does not change.</p>`],
     ['How does gear rental work?',
         '<p><b>Studio add-on:</b> choose gear in the booking form under <b>Browse equipment</b>, or on the Rent tab, and it is ready in your room, priced per session. <b>Outside rental:</b> for registered customers with a valid ID. The price covers up to 8 hours, and each extra hour costs one eighth of the price. Damage to rented gear is charged to the renter.</p>'],
     ['Where are you?',
