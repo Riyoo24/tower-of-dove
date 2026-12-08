@@ -14,6 +14,7 @@ import { focusRows, rowMark } from './jump.js';
 import { photoBtn } from '../shared/imageViewer.js';
 import { listGcashProofs } from '../shared/gcashProof.js';
 import { lateFeeTrail } from './trail.js';
+import { rentalCheckInOf, rentalCheckInReady, rentalPickupPending, rentalReleaseLine, rentalReleaseMenuItems } from './rentalNoShow.js';
 import { showStockShortage } from './equipment.js';
 import { handoffWarnings, waitingForItem } from './handoff.js';
 import { customerChose, equipmentImages, replacementPending, followUpOffer, groupByCategory, groupHeading, openOffersOfRental, outOfStockPending, paymentUnchecked, picHtml, shortOf, swapActions } from './swapOffer.js';
@@ -225,12 +226,15 @@ const rnBadge = g => {
     const afterSession = g.type === 'Add-on' && g.status === 'Active' && num(g.lines[0].down_payment) <= 0 && num(g.lines[0].balance_due) > 0.005
         ? ` <span class="b balancedue" title="Added during the session and paid after it. Collected with the booking's balance when you press Collect balance &amp; complete.">Balance ${money(num(g.lines[0].balance_due))}</span>` : '';
     if (s !== 'Verified')
-        return badge(s) + afterSession + offerChip + tight;
+        return badge(s) + afterSession + offerChip + tight + rentalReleaseLine(g);   // 111_rental_no_show.sql: countdown / check-in of an outside rental
     const bal = rentalBalanceShown(g);
     // equipment ordered with the booking: its balance is the booking's, so say so on hover
     const withBooking = g.type === 'Add-on' && g.booking && num(g.lines[0].down_payment) <= 0;
     const tip = withBooking ? ` title="Remaining balance of booking ${esc(g.booking)} (studio time and the equipment ordered with it), collected before the session starts. Equipment added later has its own row."` : '';
-    return (bal > 0.005 ? `<span class="b balancedue"${tip}>Balance ${money(bal)}</span>` : badge('Fully Paid')) + offerChip + tight;
+    // the countdown chip (outside rental past its pick-up time, customer not arrived) takes the Balance badge's place; marked arrived: Balance shows again
+    const rel = rentalReleaseLine(g), pick = rentalPickupPending(g);
+    const balChip = rel ? '' : bal > 0.005 ? `<span class="b balancedue"${tip}${pick ? ` data-rn-pick="${esc(pick)}"` : ''}>Balance ${money(bal)}</span>` : badge('Fully Paid');
+    return balChip + offerChip + tight + rel;   // 111_rental_no_show.sql: countdown / check-in of an outside rental
 };
 
 /* What the customer still has to pay before the equipment is handed over.
@@ -257,6 +261,10 @@ export const addonWaitingBooking = g => {
     const b = g.type === 'Add-on' && g.booking ? findBk(g.booking) : null;
     return b && b.status === 'Approved' ? b : null;
 };
+
+/* An outside rental with a balance whose customer has not arrived yet cannot be issued: Mark arrived comes first (like a booking's Check in before
+   Collect balance & start). Always false until 111_rental_no_show.sql has been run, so a site without it works as before. */
+export const waitingArrival = g => g.type === 'Outside' && g.status === 'Approved' && rentalCheckInReady() && !rentalCheckInOf(g.ref) && rentalBalance(g) > 0.005;
 
 export const issueLabel = g => addonWaitingBooking(g) ? startLabel(addonWaitingBooking(g)) : rentalBalance(g) > 0.005 ? 'Collect balance & issue' : 'Issue';
 
@@ -300,7 +308,7 @@ function rnMenuItemsBase(g) {
         return [payVerifiedPending(g) ? item('rn-ok', 'Approve rental') : item('rn-verify', 'Verify'), ...swap];   // Verify opens the Verify window in the Payments tab
     }
     if (g.status === 'Approved')
-        return [...(replacementPending(g.ref) ? [] : [item('rn-issue', issueLabel(g))]), item('rn-det', 'Details'), ...swap];   // no issuing while a replacement is unsettled
+        return [...(replacementPending(g.ref) || waitingArrival(g) ? [] : [item('rn-issue', issueLabel(g))]), ...rentalReleaseMenuItems(g), item('rn-det', 'Details'), ...swap];   // Check in / Hold / Release now (111_rental_no_show.sql) sit next to the issue step   // no issuing while a replacement is unsettled
     if (g.status === 'Active')
         return [item('rn-ret', 'Process return'), item('rn-det', 'Details')];
     if (g.status === 'Returned' && (dmgOf(g.ref).length || lateUnpaid(g.ref) > 0.005))

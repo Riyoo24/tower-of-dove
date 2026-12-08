@@ -1,6 +1,7 @@
 /* =====================================================================
    adminMobile.css - phone layout for the owner and staff dashboard (pages/admin.html only)
    ---------------------------------------------------------------------
+   Transaction Records uses the same Filters menu (see "transaction records" below).
    Goal: fewer rows of controls. Filters sit two to a row, pill filters become ONE swipeable line instead of
    wrapping onto three, the calendar's mode and view switches become two compact segmented controls, and the
    page gutter is the same for every row so nothing is indented by accident. Filters collapse behind one button
@@ -276,6 +277,132 @@
 
     #a-audit .al-bar:not(.mf-open) .al-tools {
         margin-top: 0;
+    }
+
+    /* ---------- transaction records: same Filters menu as Bookings and Rentals ----------
+       The date presets and the service types become swipeable lines, the stepper gets its own row, the Studio / Channel /
+       Status dropdowns move into the Filters menu (js/admin/mobileFilters.js), and the summary cards sit two to a row. */
+    #a-custrec .rp-bar {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    #a-custrec .rp-bar > * {
+        min-width: 0;
+    }
+
+    #a-custrec #cr-pre {
+        flex-wrap: nowrap;      /* a wrapping column sizes every item to the widest one (the pills) and pushes the stepper off screen */
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    #a-custrec .rp-chips,
+    #a-custrec .rp-svc {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        margin: 0 -14px;        /* run to the card edge; the padding below puts the first pill back in line */
+        padding: 2px 14px 4px;
+        scroll-padding-inline: 14px;
+        scrollbar-width: none;
+        -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent);
+        mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent);
+    }
+
+    #a-custrec .rp-chips::-webkit-scrollbar,
+    #a-custrec .rp-svc::-webkit-scrollbar {
+        display: none;
+    }
+
+    #a-custrec .rp-chips > *,
+    #a-custrec .rp-svc > * {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    #a-custrec .rp-pill {
+        min-height: 36px;
+        padding-inline: 16px;
+    }
+
+    #a-custrec .rp-step {
+        margin: 0;
+        justify-content: space-between;
+    }
+
+    #a-custrec .rp-step .rp-stp {
+        width: 36px;
+        height: 36px;
+        flex: none;
+    }
+
+    #a-custrec .rp-rng {
+        flex: 1;
+        min-width: 0;
+    }
+
+    #a-custrec .rp-cus {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* search box + Filters button on one row; the three dropdowns live in the menu */
+    #a-custrec .rp-fl {
+        display: flex;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    #a-custrec .rp-fl .rp-q {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    #a-custrec .rp-fl .rp-q label {
+        position: absolute;     /* the placeholder names the field on a phone; the label stays for screen readers */
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    #a-custrec .rp-fl .rp-q input {
+        height: 44px;
+        text-overflow: ellipsis;
+    }
+
+    #a-custrec .rp-fl .rp-f:not(.rp-q) {
+        display: none;
+    }
+
+    #a-custrec .rp-fl > .mf-btn {
+        min-height: 44px;
+    }
+
+    /* the Filters menu's Clear item does the same job */
+    #a-custrec #cr-clear {
+        display: none;
+    }
+
+    #a-custrec .rp-kp {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    #a-custrec .rp-kp .rp-card {
+        padding: 12px;
+    }
+
+    #a-custrec .rp-kp .rp-card:last-child {
+        grid-column: 1 / -1;
+    }
+
+    #a-custrec .rp-kp b {
+        font-size: 21px;
+    }
+
+    #a-custrec .rc-top {
+        gap: 8px;
     }
 }
 

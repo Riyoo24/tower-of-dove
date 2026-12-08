@@ -18,6 +18,7 @@ import { equipmentImage } from '../shared/cards.js';
 import { bindToolbar, matchesSearch, suggestFor, suggestionsHtml, toolbarHtml } from '../shared/eqFilter.js';
 import { EQUIPMENT, STUDIOS, dataReady, gcashQrUrl } from '../shared/catalog.js';
 import { gcashProofHtml, initGcashProof, uploadGcashProof } from '../shared/gcashProof.js';
+import { rentalNoShowTerms } from './noShow.js';
 import { isMember } from '../shared/session.js';
 import { guestBookings } from '../shared/guestStore.js';
 import { HOLD_TOKEN, holdEquipment, releaseHold } from '../shared/holds.js';
@@ -83,6 +84,12 @@ const billedHours = () => Math.max(8, Math.ceil(outsideHours() || 8));
 const MAX_OUTSIDE_HOURS = 48;
 const MAX_OUTSIDE_DAYS = MAX_OUTSIDE_HOURS / 24;
 
+/* The price covers 8 hours, so the return time list starts 8 hours after the pick-up time. When those 8 hours would pass the 10 PM
+   closing (an evening pick-up), the earliest return is the closing time on the pick-up day. The rental is still priced as 8 hours and only
+   becomes overdue 8 hours after the pick-up time (rental_due_at in the database, unchanged). The customer can still bring the gear back
+   earlier in person: the price does not change. */
+const MIN_OUTSIDE_HOURS = 8;
+
 /* 'YYYY-MM-DD' + n days (pure calendar maths, no time zone involved) */
 const addDays = (dateISO, n) => {
     const d = new Date(dateISO + 'T00:00:00Z');
@@ -135,7 +142,7 @@ function renderPayTexts() {
             $(`#${q}-kind`).textContent = kind;
         $(`#${g}-l`).firstChild.textContent = `GCash reference number (${kind}) `;
     });
-    $('#or-agreetxt').innerHTML = `I understand and agree that: the <b>${full ? 'full payment' : '50% down payment'} is non-refundable</b> if I cancel this rental; the price covers <b>up to 8 hours</b> and returning earlier does not lower it; renting for <b>more than 8 hours</b> adds one-eighth of the item's price for every extra hour; and returning the equipment <b>late</b> (after the full 8-hour window) adds the same one-eighth charge for every hour it is late, which I pay at the studio when I return it.`;
+    $('#or-agreetxt').innerHTML = `I understand and agree that: the <b>${full ? 'full payment' : '50% down payment'} is non-refundable</b> if I cancel this rental; the price covers <b>up to 8 hours</b> and returning earlier does not lower it; renting for <b>more than 8 hours</b> adds one-eighth of the item's price for every extra hour; and returning the equipment <b>late</b> (after the full 8-hour window) adds the same one-eighth charge for every hour it is late, which I pay at the studio when I return it.${full ? '' : rentalNoShowTerms()}`;
 }
 
 function renderSummary() {
@@ -175,8 +182,8 @@ function renderDuration() {
     const msg = !outsideFilled() ? 'Choose your pick-up and return date and time.'
         : h === null ? 'The return must be after the pick-up.'
         : h > MAX_OUTSIDE_HOURS ? `Rental length: ${h} hours. Outside rentals can be kept for 2 days (${MAX_OUTSIDE_HOURS} hours) at most. Choose an earlier return.`
-        : h < 8 ? `Rental length: ${h} hour${h === 1 ? '' : 's'}. The price covers up to 8 hours, so returning early does not lower it.`
-            : h === 8 ? 'Rental length: 8 hours (the full base duration, included in the price).'
+        : h < 8 ? `Rental length: ${h} hour${h === 1 ? '' : 's'}. Billed as 8 hours.`
+            : h === 8 ? 'Rental length: 8 hours (included in the price).'
                 : `Rental length: ${h} hours. ${Math.ceil(h) - 8} extra hour${Math.ceil(h) - 8 === 1 ? '' : 's'} added to the price.`;
     el.textContent = msg;
     // checkout window: the same fields as before, locked (the times are chosen in the Rental summary)
@@ -788,6 +795,15 @@ function limitOutsidePickers() {
     const pickupMs = pd.value && $('#pt').value ? new Date(manilaTS(pd.value, +$('#pt').value)).getTime() : null;
     const overLimit = (date, hour) => pickupMs !== null && !!date
         && new Date(manilaTS(date, hour)).getTime() - pickupMs > MAX_OUTSIDE_HOURS * 3600e3;
+    // return times under 8 hours after the pick-up are not offered
+    const closingMs = pd.value ? new Date(manilaTS(pd.value, 22)).getTime() : null;
+    const earliestMs = pickupMs !== null ? Math.min(pickupMs + MIN_OUTSIDE_HOURS * 3600e3, closingMs) : null;   // 8 hours after pick-up, or closing time if that comes first
+    const tooShort = (date, hour) => earliestMs !== null && !!date
+        && new Date(manilaTS(date, hour)).getTime() < earliestMs;
+    const hasReturn = date => [...Array(13).keys()].map(i => 10 + i).some(h => !tooShort(date, h) && !overLimit(date, h) && !isPastSlot(date, h - 10));
+    // a late pick-up (for example 9 PM) leaves no return time on the same day: move the return date to the next day
+    for (let i = 0; i < 3 && rd.value && pickupMs !== null && !hasReturn(rd.value) && addDays(rd.value, 1) <= rd.max; i++)
+        rd.value = addDays(rd.value, 1);
     if (rd.value && $('#rt').value && overLimit(rd.value, +$('#rt').value))
         $('#rt').value = String(+$('#pt').value);   // the latest allowed return time
 
@@ -798,7 +814,7 @@ function limitOutsidePickers() {
             if (o.value === '')
                 return;   // the blank "Select time" choice stays as it is
             o.disabled = !!date && (isPastSlot(date, +o.value - 10)
-                || (timeSel === '#rt' && overLimit(date, +o.value)));
+                || (timeSel === '#rt' && (overLimit(date, +o.value) || tooShort(date, +o.value))));
         });
         const chosen = list.selectedOptions[0];
         if (chosen && chosen.value !== '' && chosen.disabled) {

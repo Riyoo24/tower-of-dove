@@ -11,6 +11,7 @@ import { normRef, notFound, startsAt } from './myBookings.js';
 import { fmtDT } from './rent.js';
 import { okDlg } from './book.js';
 import { returnCountdownHtml, startReturnCountdown } from './returnCountdown.js';
+import { rentalNoShowSentence, rentalReleaseNote, runningLateRental, clock as releaseClock } from './noShow.js';
 import { loadDamageBlock, onPayDamage } from './damageBlock.js';
 import { awaitingStudio, offersFor, openSwapChoice } from './swapChoice.js';
 import { closeActionMenu, openActionMenu } from '../shared/actionMenu.js';
@@ -432,6 +433,7 @@ function rentalRow(o) {
         notes.push('Pay the fee from the actions menu, or from the notice at the top of this page.');
     else if (o.rawStatus === 'Returned' && feeWaiting(o.rentalRef) > 0)
         notes.push('Your fee payment was sent. Staff are checking it.');
+    notes.push(rentalReleaseNote(o));   // "Arrive by ... Slot released at ..." / "Cancelled: no-show" (111_rental_no_show.sql; empty without it)
     const cleaned = notes.filter(Boolean);
     return `<article class="mc-row${['Cancelled', 'Rejected'].includes(o.rawStatus) ? ' dim' : ''}">
         ${dateTile(dateParts(first.pickup || o.when))}
@@ -671,6 +673,8 @@ function buildRentalReceiptLines(order, costs) {
         if (costs.paidAtPickup > 0)
             receiptLines.push(['Balance paid at pick-up', peso(costs.paidAtPickup)]);
         receiptLines.push([isOutsideRental ? 'Balance at pick-up' : 'Balance at the studio', costs.paidInFull ? 'Paid in full' : peso(costs.balanceAtPickup)]);
+        if (isOutsideRental && !costs.paidInFull)
+            receiptLines.push(['No-show rule', rentalNoShowSentence()]);   // 111_rental_no_show.sql
     }
     if (costs.payAfterSession) {
         receiptLines.push(['Payment option', 'Pay after the session']);
@@ -1070,6 +1074,31 @@ function confirmCancelRental(ref) {
     };
 }
 
+/* "Hold my gear 15 min" on an outside rental: one extra 15 minutes (database: customer_running_late_rental). The return time stays the same. */
+async function confirmRentalLate(btn) {
+    const ref = btn.dataset.rlate;
+    if (btn.dataset.busy)
+        return;
+    const ok = await askConfirm({
+        title: 'Hold your gear for 15 more minutes?',
+        message: `${ref} will be held for 15 more minutes. You can do this once. Your return time stays the same, so a late pick-up means less time with the gear. Pay the balance when you arrive.`,
+        ok: 'Yes, hold my gear',
+        cancel: 'Never mind'
+    });
+    if (!ok)
+        return;
+    btn.dataset.busy = '1';
+    try {
+        const until = await runningLateRental(ref);
+        await loadMyRentals();
+        toast(`Thank you. We will hold your rental until ${releaseClock(until)}.`);
+    } catch (err) {
+        toast(err.message);
+    } finally {
+        delete btn.dataset.busy;
+    }
+}
+
 export function initMyRentals() {
     onPayDamage(ref => (damageOwed(ref) > 0 ? startDamagePay(ref) : startLatePay(ref)));   // the Pay now button in the "booking paused" notice opens the GCash dialog of the fee that is still unpaid
     // the same buttons live in My rental (outside rentals) and under a booking in My bookings (its add-ons)
@@ -1079,6 +1108,14 @@ export function initMyRentals() {
             const order = rentalOrders().find(o => o.rentalRef === menuButton.dataset.rmenu);
             if (order)
                 openActionMenu(menuButton, rentalMenuItems(order), action => runRentalAction(action, order.rentalRef));
+            return;
+        }
+        const late = clickEvent.target.closest('[data-rlate]');
+        if (late)
+            return confirmRentalLate(late);
+        const again = clickEvent.target.closest('[data-rrent]');
+        if (again) {
+            location.hash = 'rent';   // "Rent again" on a released (no-show) rental: opens the Rent tab
             return;
         }
         const act = clickEvent.target.closest('[data-ract]');

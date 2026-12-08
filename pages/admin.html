@@ -56,8 +56,23 @@
         <link rel="stylesheet" href="../css/adminMobile.css">
         <link rel="stylesheet" href="../css/sessions.css">
         <link rel="stylesheet" href="../css/onsite.css">
+        <link rel="stylesheet" href="../css/admin-skeleton.css">
         <link rel="stylesheet" href="../css/print.css" media="print">
         <script src="../js/shared/modalTop.js"></script>
+        <!-- Paint the tab named in the #hash on the very first frame, so a refresh on another tab never flashes the Overview.
+             admin/index.js removes this style once it has switched tabs itself. -->
+        <script>
+        (function () {
+            var ids = ['a-over', 'a-onb', 'a-onr', 'a-book', 'a-sess', 'a-cal', 'a-stud', 'a-eqp', 'a-rent', 'a-pay', 'a-cust', 'a-rep', 'a-custrec', 'a-audit', 'a-prof', 'a-set'];
+            var id = location.hash.slice(1);
+            if (ids.indexOf(id) < 0)
+                id = 'a-over';
+            var st = document.createElement('style');
+            st.id = 'tod-first-tab';
+            st.textContent = '#' + id + '.pg{display:block}';
+            document.head.appendChild(st);
+        })();
+        </script>
     </head>
     <body data-role="admin" data-active="a-over">
         <!-- The sidebar and mobile bar are injected by js/shared/layout.js -->
@@ -78,7 +93,7 @@
                             <div class="gs-panel" id="gs-panel" role="listbox" aria-label="Search results" hidden></div>
                         </div>
                     </div>
-                    <section id="a-over" class="pg on">
+                    <section id="a-over" class="pg">
                         <h1>Overview</h1>
                         <p class="sub">Here is what is happening right now.</p>
                         <div class="grid g4" id="ovk"></div>
@@ -132,11 +147,17 @@
                                 <section class="card wi-sec">
                                     <h3>Customer</h3>
                                     <div class="wi-acc acc-pick" id="ob-acc"></div>   <!-- registered-account search: drawn by js/admin/onsite.js -->
-                                    <div class="wi-row c3">
+                                    <div class="wi-row c2">
                                         <div>
-                                            <label for="ob-n">Customer name <span class="req" aria-hidden="true">*</span></label>
-                                            <input id="ob-n" data-letters required aria-required="true" autocomplete="off">
+                                            <label for="ob-fn">First name <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="ob-fn" data-letters required aria-required="true" autocomplete="off">
                                         </div>
+                                        <div>
+                                            <label for="ob-ln">Last name <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="ob-ln" data-letters required aria-required="true" autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <div class="wi-row c2">
                                         <div>
                                             <label for="ob-p">Phone <span class="req" aria-hidden="true">*</span></label>
                                             <input id="ob-p" type="tel" data-phone inputmode="tel" autocomplete="off" maxlength="15" placeholder="e.g. 0917 123 4567" required aria-required="true">
@@ -213,7 +234,7 @@
                                 <section class="card wi-sec" id="or-aw">
                                     <h3>Booking</h3>
                                     <label for="or-b" class="sr">Booking</label>
-                                    <select id="or-b"></select>
+                                    <select id="or-b"><option value="">Loading bookings...</option></select>
                                     <div id="or-lw" hidden>
                                         <label for="or-lt">When is it paid?</label>
                                         <select id="or-lt">
@@ -227,9 +248,15 @@
                                     <div class="wi-acc acc-pick" id="or-accw"></div>   <!-- registered-account search (outside rent): drawn by js/admin/onsite.js -->
                                     <div class="wi-row c2">
                                         <div>
-                                            <label for="or-n">Customer name <span class="req" aria-hidden="true">*</span></label>
-                                            <input id="or-n" data-letters required aria-required="true" autocomplete="off">
+                                            <label for="or-fn">First name <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="or-fn" data-letters required aria-required="true" autocomplete="off">
                                         </div>
+                                        <div>
+                                            <label for="or-ln">Last name <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="or-ln" data-letters required aria-required="true" autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <div class="wi-row c2">
                                         <div id="or-emw">
                                             <label for="or-em">Email for the receipt</label>
                                             <input id="or-em" type="email" aria-required="true" inputmode="email" autocomplete="off" maxlength="254" placeholder="name@gmail.com">

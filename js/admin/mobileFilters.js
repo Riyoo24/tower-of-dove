@@ -17,6 +17,9 @@ import { ACT } from './helpers.js';
 
 /* row: the filter bar. keep: a field that stays visible (the search box). scope: where the filters live
    (default: the bar). slot: where the button goes (default: the bar, right after "keep"). on: counts pressed pills instead of fields.
+   after: place the button right after this element instead of "keep" (when the search box sits inside a wrapper).
+   clear: a page's own "Clear filters" button; the menu's Clear item clicks it, so the page resets everything it owns.
+   extra: pressed pills (or anything else) that also count as an active filter for the menu's Clear item.
    menu: the button opens a dropdown menu with every <select> of the bar (a tick marks the chosen option), like the Equipment Filters menu.
    The selects stay hidden on a phone (adminMobile.css); picking an option sets the select and fires its own input / change event. */
 const BARS = [
@@ -24,11 +27,12 @@ const BARS = [
     { row: '#a-cust > .row', keep: '#cu-q', menu: true },
     { row: '#apy > .row:first-child', menu: true },
     { row: '#arn > .row:first-child', menu: true },
+    { row: '#a-custrec .rp-fl', keep: '#cr-q', after: '.rp-q', menu: true, clear: '#cr-clear', extra: '#cr-svc [aria-pressed="true"]' },
     { row: '#a-audit .al-bar', scope: '.al-filters', slot: '.al-tools' }
 ];
 
 /* names for dropdowns that have no aria-label; otherwise the first option ("All studios") would be the heading */
-const HEADING = { 'bk-s': 'Studio' };
+const HEADING = { 'bk-s': 'Studio', 'cr-studio': 'Studio', 'cr-src': 'Channel', 'cr-st': 'Status' };
 
 const headOf = sel => sel.getAttribute('aria-label') || HEADING[sel.id] || sel.options[0].textContent;
 
@@ -47,6 +51,8 @@ function menuItems(cfg) {
         if (sel.selectedIndex > 0)
             active = true;
     });
+    if (cfg.extra && document.querySelector(cfg.extra))
+        active = true;
     if (active)
         items.push({ act: 'mf-pick', id: 'clear', label: '<span class="eq-ck" aria-hidden="true"></span>Clear filters' });
     return items;
@@ -63,6 +69,11 @@ ACT['mf-pick'] = id => {
         return;
     const sels = [...row.querySelectorAll('select')];
     if (id === 'clear') {
+        const own = menuCfg.clear && document.querySelector(menuCfg.clear);
+        if (own) {
+            own.click();
+            return;
+        }
         sels.forEach(sel => {
             if (sel.selectedIndex > 0) {
                 sel.selectedIndex = 0;
@@ -123,7 +134,7 @@ function sync() {
                 btn.setAttribute('aria-expanded', on);
                 on ? open.add(cfg.row) : open.delete(cfg.row);
             });
-            const keep = cfg.keep && row.querySelector(cfg.keep);
+            const keep = (cfg.after || cfg.keep) && row.querySelector(cfg.after || cfg.keep);
             const slot = cfg.slot && row.querySelector(cfg.slot);
             if (slot)
                 slot.prepend(btn);

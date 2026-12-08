@@ -10,7 +10,7 @@
 
 import { BOOKINGS } from '../shared/availability.js';
 import { state } from './state.js';
-import { RELEASE, clock as relClock, GRACE } from './noShow.js';
+import { RELEASE, RENTAL_RELEASE, clock as relClock, GRACE } from './noShow.js';
 import { getUser, isMember } from '../shared/session.js';
 import { esc, everyVisible, peso, reducedMotion } from '../shared/utils.js';
 
@@ -107,6 +107,8 @@ function describe(key, was, now) {
             return { title: `Rental ${id} is now in use`, sub: 'The equipment has been handed over.', tab: 'my-rentals', good: true };
         if (now.s === 'Rejected')
             return { title: `Rental ${id} was rejected`, sub: why, tab: 'my-rentals' };
+        if (now.s === 'Cancelled' && RENTAL_RELEASE[id] && RENTAL_RELEASE[id].noShow)
+            return { title: `Rental ${id} was released (no-show)`, sub: `You had not arrived and paid the balance within ${GRACE} minutes of your pick-up time, so the equipment was released. Your payment is non-refundable. You can rent again from the Rent tab.`, tab: 'my-rentals', ms: 0 };
     } else if (kind === 'a' && was.s !== now.s) {
         if (now.s === 'Approved')
             return { title: `Add-on equipment for ${now.ref} approved`, sub: 'Your payment was verified. It will be ready when your session starts.', tab: 'my-rentals', good: true };
@@ -176,7 +178,7 @@ export function checkReminders() {
             if (start > now && start - now <= 2 * HOUR)
                 once(`h2:${b.ref}:${b.startAt}`, { title: `Your session starts in ${mins(start - now)}`, sub: `${where}. Balance ${peso(b.balanceDue)} due at the studio. If you have not arrived and paid by ${relClock(rel)}, your slot is released.`, tab: 'my-bookings', good: true, ms: 30000 });
             if (rel > now && rel - now <= 5 * MIN && now >= start)
-                once(`rw:${b.ref}:${rel}`, { title: `We will release your slot at ${relClock(rel)}`, sub: `Your balance of ${peso(b.balanceDue)} is not paid yet. Come to the studio, or tap I'm running late in My bookings, or call us.`, tab: 'my-bookings', ms: 0 });
+                once(`rw:${b.ref}:${rel}`, { title: `We will release your slot at ${relClock(rel)}`, sub: `Your balance of ${peso(b.balanceDue)} is not paid yet. Come to the studio, or tap Hold my slot 15 min in My bookings, or call us.`, tab: 'my-bookings', ms: 0 });
         }
         // 2. the 24-hour cutoff for Reschedule and Cancel
         if (['Pending', 'Confirmed'].includes(b.status) && start > now) {

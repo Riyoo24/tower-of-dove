@@ -1298,7 +1298,7 @@ body.hastop[data-active="home"] .hero {
 #back-to-top {
     position: fixed;
     right: 20px;
-    bottom: 20px;
+    bottom: var(--btt-bottom, 20px);
     z-index: 60;
     display: flex;
     align-items: center;
@@ -1324,7 +1324,7 @@ body.hastop[data-active="home"] .hero {
 @media (max-width: 700px) {
     #back-to-top {
         right: 14px;
-        bottom: 84px;   /* clears the sticky booking / rental bars */
+        bottom: var(--btt-bottom, 84px);   /* clears the bottom tab bar; backToTop.js raises it above the sticky Book bar */
     }
 }
 

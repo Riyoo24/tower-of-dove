@@ -194,6 +194,7 @@ riyoo24-tower-of-dove/
 │   │   ├── overview.js
 │   │   ├── payments.js
 │   │   ├── profile.js
+│   │   ├── rentalNoShow.js
 │   │   ├── rentals.js
 │   │   ├── reports.js
 │   │   ├── reputation.js
@@ -388,6 +389,7 @@ riyoo24-tower-of-dove/
 │   ├── 92_extension_active_no_down.sql
 │   ├── 93_staff_extend_session_payment.sql
 │   ├── 94_qa_hardening .sql
+│   ├── 111_rental_no_show.sql
 │   ├── all_in_one.sql
 │   └── README.md
 ├── 404.html
@@ -434,6 +436,7 @@ riyoo24-tower-of-dove/
 | **`supabase/`** | |
 | `01_schema.sql` → `04_seed.sql` | Core schema, functions, security (RLS and storage buckets), seed data |
 | `05_…` → `94_qa_hardening .sql` | Incremental feature migrations (no `74_*`; `94` has a space before `.sql` in its filename) |
+| `111_rental_no_show.sql` | No-show release with grace period for outside rentals (same rules as studio bookings: hold, release, check-in, flag, emails). Needs 78, 79, 82, 87, 98, 106 and a redeploy of `send-receipt` |
 | `all_in_one.sql` | Combined script covering the early files only |
 | `functions/create-staff/` | Edge Function: Owner creates staff, resets passwords, removes customers |
 | `functions/send-receipt/` | Edge Function: receipts, verification, balance, damage, late-fee, replacement and no-show emails |

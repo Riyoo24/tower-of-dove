@@ -9,14 +9,16 @@
    - Studio fee = the booked hours (an approved extension is already in them). Equipment fee = add-ons or the outside rental.
      Late / damage fee = late fees and damage charges. Total payment = the three added up.
      A cancelled record keeps what was paid (there is no refund), so its fee column shows that amount.
+   - The table shows only the main columns, so it never needs sideways scrolling. Every row has a Details button that opens the rest
+     (contact, times, arrival and check-out, equipment, payment method and the fee breakdown) in a panel right under the row, like the Audit Trail.
    - Search, studio, channel, status and service type filter the rows. The cards, the totals row and the CSV all follow the filters.
    ===================================================================== */
 
-import { BK, CHK, CUS, DMG, EXT, PAY, RL } from './data.js';
-import { OWNER, dOf, emptyState, money2, num, tExact } from './helpers.js';
+import { BK, CHK, CUS, DMG, EXT, FIRST_LOAD, PAY, RL } from './data.js';
+import { ACT, OWNER, dOf, emptyState, money2, num, tExact } from './helpers.js';
 import { csvDownload } from './export.js';
 import { lineIncome } from './income.js';
-import { $, $$, TODAY, esc, shortDate, sum } from '../shared/utils.js';
+import { $, $$, TODAY, esc, reducedMotion, shortDate, sum } from '../shared/utils.js';
 
 const SEC = $('#a-custrec');
 
@@ -181,28 +183,46 @@ const when = (t, n, late) => t ? `${t}<span class="rc-sub${late ? '' : ' mut'}"$
 const split = r => r.down;   // an online customer who chose the 50% down payment (the rest was paid at the desk or kept after a cancellation)
 const payType = r => r.status === 'Cancelled' && !r.paid ? '-' : split(r) ? '50% downpayment' : 'Full payment';
 
-function rowHtml(r) {
+const fact = (t, v, cls) => `<div${cls ? ` class="${cls}"` : ''}><dt>${t}</dt><dd>${v}</dd></div>`;
+const noteOf = (t, n, late) => t ? `${esc(t)}${n ? ` <span class="${late ? '' : 'mut'}"${late ? ' style="color:var(--warn)"' : ''}>(${esc(n)})</span>` : ''}` : '<span class="mut">-</span>';
+const feeRow = (t, v, c, cls) => `<div${cls ? ` class="${cls}"` : ''}><dt>${t}</dt><dd${c && v > 0 ? ` style="color:${c}"` : ''}>${money2(v)}</dd></div>`;
+
+function rowHtml(r, i) {
     const out = r.type === 'Outside rental';
-    const eq = r.eq.length ? esc(r.eq.join(', ')) : '<span class="mut">None</span>';
-    const pay = r.by + (r.pref ? ' \u00B7 ' + r.pref : '');
-    return `<tr class="cr-r" data-cat="${CAT[r.type]}">
-   <td class="s1"><span class="ref-static rc-mono">${esc(r.ref)}</span></td>
-   <td class="s2"><b title="${esc(r.name)}">${esc(r.name)}</b>${r.reg ? '<span class="cr-tag user">Registered</span>' : '<span class="cr-tag guest">Guest</span>'}</td>
-   <td class="mut rc-mono">${esc(r.tel)}</td>
-   <td style="color:${r.src === 'Online' ? 'var(--info)' : 'var(--warn)'};font-weight:600">${esc(r.src)}</td>
-   <td><span class="cr-chip">${SVC[r.type]}</span></td>
-   <td>${out ? dash : esc(r.studio)}</td>
-   <td>${shortDate(r.iso)}</td>
-   <td class="rc-mono">${r.st || dash}</td>
-   <td class="rc-mono">${r.en || dash}${r.ext ? `<span class="cr-tag rc-ext">${esc(r.ext)} ext</span>` : ''}</td>
-   <td>${esc(r.len)}</td>
-   <td class="rc-mono">${when(r.arr, r.note, r.late)}</td>
-   <td class="rc-mono">${when(r.co, r.cn, r.cl)}</td>
-   <td title="${esc(r.eq.join(', '))}">${eq}</td>
-   <td${r.status === 'Cancelled' ? ' title="Cancelled. Payment is kept, there is no refund."' : ''}><span class="b ${r.status.toLowerCase()}">${r.status}</span></td>
-   <td class="mut rc-mono">${r.by ? esc(pay) : dash}</td>
-   <td>${r.status === 'Cancelled' && !r.paid ? '<span class="mut">-</span>' : `<span class="b ${split(r) ? 'confirmed' : 'paid'}">${payType(r)}</span>`}</td>
-   ${amt(r.sf)}${amt(r.ef)}${amt(r.xf, 'var(--warn)')}${amt(r.total, 'var(--ok)')}</tr>`;
+    const id = esc(r.ref);
+    const pay = r.by ? esc(r.by + (r.pref ? ' \u00B7 ' + r.pref : '')) : '<span class="mut">-</span>';
+    const sched = out ? '' : `${r.st} - ${r.en}${r.ext ? ' ' + r.ext : ''}`;
+    const cancelled = r.status === 'Cancelled';
+    return `<tr class="cr-r row-in" style="--ri-d:${Math.min(i, 12) * 28}ms" data-cat="${CAT[r.type]}">
+   <td class="c-ref"><span class="ref-static rc-mono">${id}</span></td>
+   <td class="c-cus"><b title="${esc(r.name)}">${esc(r.name)}</b>${r.reg ? '<span class="cr-tag user">Registered</span>' : '<span class="cr-tag guest">Guest</span>'}</td>
+   <td class="c-chn" style="color:${r.src === 'Online' ? 'var(--info)' : 'var(--warn)'};font-weight:600">${esc(r.src)}</td>
+   <td class="c-svc"><span class="cr-chip">${SVC[r.type]}</span></td>
+   <td class="c-stu">${out ? dash : esc(r.studio)}</td>
+   <td class="c-dat rc-mono">${shortDate(r.iso)}${sched ? `<span class="rc-sub mut">${esc(sched)}</span>` : `<span class="rc-sub mut">${esc(r.len)}</span>`}</td>
+   <td class="c-sta"${cancelled ? ' title="Cancelled. Payment is kept, there is no refund."' : ''}><span class="b ${r.status.toLowerCase()}">${r.status}</span></td>
+   <td class="c-amt c-tot"><b style="color:var(--ok)">${money2(r.total)}</b></td>
+   <td class="c-det"><button type="button" class="btn sm line" data-act="cr-det" data-id="${id}" aria-expanded="false" aria-controls="cr-d-${id}">Details</button></td>
+</tr>
+<tr class="cr-d" id="cr-d-${id}" hidden><td colspan="9"><div class="cr-det-in">
+   <div class="cr-det-grid">
+      <dl class="cr-facts">
+         ${fact('Contact', r.tel ? esc(r.tel) : '<span class="mut">-</span>')}
+         ${fact('Date', esc(fmtD(r.iso)))}
+         ${fact('Time', out ? '<span class="mut">-</span>' : `${esc(r.st)} - ${esc(r.en)}${r.ext ? ` <span class="cr-tag rc-ext">${esc(r.ext)} ext</span>` : ''}`)}
+         ${fact('Duration', esc(r.len))}
+         ${fact(out ? 'Issued' : 'Arrived', noteOf(r.arr, r.note, r.late))}
+         ${fact(out ? 'Returned' : 'Checked out', noteOf(r.co, r.cn, r.cl))}
+         ${fact('Payment method and ref', pay)}
+         ${fact('Payment type', cancelled && !r.paid ? '<span class="mut">-</span>' : `<span class="b ${split(r) ? 'confirmed' : 'paid'}">${payType(r)}</span>`)}
+         ${fact('Equipment / add-ons', r.eq.length ? esc(r.eq.join(', ')) : '<span class="mut">None</span>', 'wide')}
+      </dl>
+      <dl class="cr-sum" aria-label="Payment breakdown">
+         ${feeRow('Studio fee', r.sf)}${feeRow('Equipment fee', r.ef)}${feeRow('Late / damage fee', r.xf, 'var(--warn)')}${feeRow('Total payment', r.total, 'var(--ok)', 'cr-sum-t')}
+      </dl>
+   </div>
+   ${cancelled ? '<p class="mut cr-note">Cancelled. Payment is kept, there is no refund.</p>' : ''}
+</div></td></tr>`;
 }
 
 /* ---- date bar (owner) ---- */
@@ -214,8 +234,9 @@ function sync() {
     if (!OWNER)
         return;
     const P = [['all', 'All dates'], ['today', 'Today'], ['yday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['custom', 'Custom range']];
-    $('#cr-pre').innerHTML = P.map(([k, l]) => `<button class="rp-pill" type="button" data-p="${k}" aria-pressed="${S.pre === k}">${l}</button>`).join('')
-        + `<span style="width:8px"></span><button class="rp-btn rp-stp" type="button" id="cr-sp" aria-label="Previous period"${nostep() ? ' disabled' : ''}>\u2039</button><span class="rp-rng" id="cr-rg" aria-live="polite">${rangeLabel()}</span><button class="rp-btn rp-stp" type="button" id="cr-sn" aria-label="Next period"${nostep() ? ' disabled' : ''}>\u203a</button>`;
+    /* two groups: the preset pills (one swipeable line on a phone) and the stepper (previous, range, next) */
+    $('#cr-pre').innerHTML = `<div class="rp-chips">${P.map(([k, l]) => `<button class="rp-pill" type="button" data-p="${k}" aria-pressed="${S.pre === k}">${l}</button>`).join('')}</div>`
+        + `<div class="rp-step"><button class="rp-btn rp-stp" type="button" id="cr-sp" aria-label="Previous period"${nostep() ? ' disabled' : ''}>\u2039</button><span class="rp-rng" id="cr-rg" aria-live="polite">${rangeLabel()}</span><button class="rp-btn rp-stp" type="button" id="cr-sn" aria-label="Next period"${nostep() ? ' disabled' : ''}>\u203a</button></div>`;
     const cus = $('#cr-cus');
     if (S.pre !== 'custom') {
         cus.innerHTML = '';
@@ -286,21 +307,33 @@ function data() {
     $('#cr-prev').disabled = S.page <= 0;
     $('#cr-next').disabled = S.page >= pages - 1;
     $('#cr-page').textContent = l.length ? `Page ${S.page + 1} of ${pages}` : 'Page 1';
-    const H = ['Reference', 'Customer', 'Contact', 'Channel', 'Service type', 'Studio', 'Date', 'Start', 'End', 'Duration', 'Arrived', 'Checked out', 'Equipment / add-ons', 'Status', 'Payment method and ref', 'Payment type'];
-    const th = H.map((h, i) => `<th${i < 2 ? ` class="s${i + 1}"` : ''}>${h}</th>`).join('')
-        + '<th class="c-amt">Studio fee</th><th class="c-amt">Equip. fee</th><th class="c-amt">Late / dmg fee</th><th class="c-amt" style="color:var(--ok)">Total payment</th>';
-    const tf = `<tfoot><tr><td class="s1" style="color:var(--brand-hi)">TOTALS</td><td class="s2 mut">${l.length} record${l.length === 1 ? '' : 's'}</td><td colspan="14" class="mut" style="text-align:right;font-weight:400">Financial totals:</td>`
-        + `<td class="c-amt">${money2(sm(l, r => r.sf))}</td><td class="c-amt">${money2(sm(l, r => r.ef))}</td><td class="c-amt" style="color:var(--warn)">${money2(sm(l, r => r.xf))}</td><td class="c-amt" style="color:var(--ok)">${money2(sm(l, r => r.total))}</td></tr></tfoot>`;
+    const th = [['c-ref', 'Reference'], ['c-cus', 'Customer'], ['c-chn', 'Channel'], ['c-svc', 'Service type'], ['c-stu', 'Studio'], ['c-dat', 'Date'], ['c-sta', 'Status']]
+        .map(([c, h]) => `<th class="${c}">${h}</th>`).join('')
+        + '<th class="c-amt c-tot" style="color:var(--ok)">Total</th><th class="c-det"><span class="cr-sr">Details</span></th>';
+    const tf = `<tfoot><tr><td class="c-ref" style="color:var(--brand-hi)">TOTALS</td><td class="mut">${l.length} record${l.length === 1 ? '' : 's'}</td><td colspan="5" class="mut" style="text-align:right;font-weight:400">Total collected (filtered):</td>`
+        + `<td class="c-amt c-tot" style="color:var(--ok)">${money2(sm(l, r => r.total))}</td><td></td></tr></tfoot>`;
     $('#cr-box').innerHTML = l.length
         ? `<div class="cr-scroll"><table class="cr-tbl"><thead><tr>${th}</tr></thead><tbody>${pg.map(rowHtml).join('')}</tbody>${tf}</table></div>`
         : `<div class="cr-state">${emptyState({ title: 'No transaction records match these filters', hint: 'Adjust your search or filters to see records.', action: '<button class="btn sm line" data-clear="1" type="button">Clear filters</button>' })}</div>`;
-    const x = $('.cr-scroll');
-    if (x)
-        x.onscroll = () => x.classList.toggle('is-s', x.scrollLeft > 4);
 }
+
+/* Details button: opens / closes the panel under the row (same behaviour as the Audit Trail) */
+ACT['cr-det'] = (id, button) => {
+    const row = document.getElementById('cr-d-' + id);
+    if (!row)
+        return;
+    const open = row.hidden;
+    row.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    button.textContent = open ? 'Hide' : 'Details';
+    if (open && !reducedMotion())
+        row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+};
 
 /* Called by admin/index.js after every data load and when the tab opens. */
 export function renderTransactionRecords() {
+    if (!FIRST_LOAD)   // nothing loaded yet: keep the loading skeleton (shared/skeleton.js) instead of drawing "No records"
+        return;
     REC = build();
     data();
 }

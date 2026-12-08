@@ -3,7 +3,7 @@
    Period + type selector, income table, bars.
    ===================================================================== */
 
-import { BK, CUS, DMG, PAY, REV, RL, STK, STU } from './data.js';
+import { BK, CUS, DMG, FIRST_LOAD, PAY, REV, RL, STK, STU } from './data.js';
 import { KPI, bkStatus, dOf, money2, num, tOf, tb, tbl } from './helpers.js';
 import { buildAnalytics } from './analytics.js';
 import { lineIncome } from './income.js';
@@ -62,6 +62,8 @@ export function setReportCompare(from, to) {
 }
 
 export function renderReports() {
+    if (!FIRST_LOAD)   // nothing loaded yet: keep the loading skeleton (shared/skeleton.js) instead of drawing an empty report
+        return;
     /* the comparison lasts only while the report still shows exactly those two days (changing the period, dates or report ends it) */
     if (cmp && !(rp === 'Custom' && rt === 'Booking' && cFrom === cmp[0] && cTo === cmp[1]))
         cmp = null;

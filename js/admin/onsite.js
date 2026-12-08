@@ -213,7 +213,8 @@ function accountPicker(box, p, fields) {
         chip.innerHTML = `<div><b>${esc(fullName(a))}</b><small>${esc([a.username && '@' + a.username, a.number, a.email].filter(Boolean).join(' · '))}</small>
           <small>Saved on this customer's account</small></div><button type="button" class="btn sm line" id="${p}-ax">Change</button>`;
         $(`#${p}-ax`).onclick = () => clear(true);
-        fill(fields.name, fullName(a));
+        fill(fields.first, a.first_name);
+        fill(fields.last, a.last_name);
         fill(fields.phone, a.number);
         fill(fields.email, a.email);
         lock(true);
@@ -227,7 +228,8 @@ function accountPicker(box, p, fields) {
         input.hidden = false;
         $(`label[for="${p}-as"]`).hidden = false;
         lock(false);
-        fill(fields.name, '');
+        fill(fields.first, '');
+        fill(fields.last, '');
         fill(fields.phone, '');
         fill(fields.email, '');
         if (fields.onChange) fields.onChange(null);
@@ -271,13 +273,8 @@ function accountPicker(box, p, fields) {
     };
 }
 
-const obAcc = accountPicker($('#ob-acc'), 'ob', { name: $('#ob-n'), phone: $('#ob-p'), email: $('#ob-em'), lock: [$('#ob-n'), $('#ob-p')] });
-const orAcc = accountPicker($('#or-accw'), 'or', { name: $('#or-n'), email: $('#or-em'), lock: [$('#or-n')] });
-
-const nameParts = n => {
-    const [first, ...rest] = n.trim().split(/\s+/);
-    return [first, rest.join(' ')];
-};
+const obAcc = accountPicker($('#ob-acc'), 'ob', { first: $('#ob-fn'), last: $('#ob-ln'), phone: $('#ob-p'), email: $('#ob-em'), lock: [$('#ob-fn'), $('#ob-ln'), $('#ob-p')] });
+const orAcc = accountPicker($('#or-accw'), 'or', { first: $('#or-fn'), last: $('#or-ln'), email: $('#or-em'), lock: [$('#or-fn'), $('#or-ln')] });
 
 /* ---- studio tiles and the two-click time picker (same as the approved prototype) ----
    The page keeps three plain values in hidden inputs: ob-s (studio number in the list), ob-t (first hour, 0 = 10:00 AM) and
@@ -472,7 +469,7 @@ function onbTot() {
         $('#ob-po').value = 'full';
     const half = later && $('#ob-po').value === 'down', now = Math.round(total * 50) / 100;
     obDue = half ? now : total;
-    const t = +$('#ob-t').value, n = $('#ob-n').value.trim();
+    const t = +$('#ob-t').value, n = `${$('#ob-fn').value.trim()} ${$('#ob-ln').value.trim()}`.trim();
     $('#ob-len').textContent = h ? plural(h, 'hour') : pick.t !== null ? 'Pick an end time' : 'Pick a start and end time';
     lineRows($('#ob-lines'), h ? [
         [`Studio ${esc(s.id)}`, peso(total), `${plural(h, 'hr')} at ${peso(s.rate)}/hr`],
@@ -488,7 +485,8 @@ function onbTot() {
         obCash.sync();
 }
 $('#ob-po').addEventListener('change', onbTot);
-$('#ob-n').addEventListener('input', onbTot);
+$('#ob-fn').addEventListener('input', onbTot);
+$('#ob-ln').addEventListener('input', onbTot);
 obCash = cashBox($('#ob-cash'), () => obDue);
 
 /* Cash or GCash: show the matching payment block */
@@ -506,7 +504,19 @@ async function onbFree(takeHold = false) {
         onbTot();
         return;
     }
-    await loadBusy(si, d, d);
+    // a slow answer shows the slot skeleton; a fast one never flashes it
+    const slow = setTimeout(() => {
+        if (window.todSkeleton && window.todSkeleton.slots)
+            $('#ob-slots').innerHTML = window.todSkeleton.slots();
+    }, 150);
+    try {
+        await loadBusy(si, d, d);
+    } catch (e) {
+        clearTimeout(slow);
+        drawSlots();
+        throw e;
+    }
+    clearTimeout(slow);
     drawSlots();   // drops a start or end time that is no longer free for this studio and date
     onbTot();
     onbPayBlocks();
@@ -573,14 +583,17 @@ async function sendOnsiteReceipt(kind, ref, email, tendered = null) {
 $('#onb').onsubmit = async e => {
     e.preventDefault();
     const si = +$('#ob-s').value, d = $('#ob-d').value, h = +$('#ob-h').value, t = $('#ob-t').value;
-    const n = $('#ob-n').value.trim(), m = $('#ob-m').value, g = $('#ob-g').value.trim();
+    const fn = $('#ob-fn').value.trim(), ln = $('#ob-ln').value.trim(), m = $('#ob-m').value, g = $('#ob-g').value.trim();
+    const n = `${fn} ${ln}`.trim();   // the full name, for the confirmation message
     const er = x => {
         $('#ob-e').textContent = x;
         $('#ob-e').hidden = !x;
     };
-    if (!n)
-        return er('Enter the customer name.');
-    if (!obAcc.id() && !isName(n))
+    if (!fn)
+        return er('Enter the customer\'s first name.');
+    if (!obAcc.id() && !ln)
+        return er('Enter the customer\'s last name.');
+    if (!obAcc.id() && (!isName(fn) || !isName(ln)))
         return er('The customer name can only contain letters.');
     if (!obAcc.id() && !$('#ob-p').value.trim())
         return er('Enter the customer\'s phone number.');
@@ -640,13 +653,12 @@ $('#onb').onsubmit = async e => {
         if (up.error)
             return er('Could not upload the GCash screenshot: ' + up.error.message);
     }
-    const [first, last] = nameParts(n);
     const r = await run(sb.rpc('staff_create_onsite_booking', {
         p_studio_id: STUDIOS[si].dbId,
         p_start_at: manilaTS(d, 10 + +t),
         p_end_at: manilaTS(d, 10 + +t + h),
-        p_first_name: first,
-        p_last_name: last,
+        p_first_name: fn,
+        p_last_name: ln,
         p_number: $('#ob-p').value.trim(),
         p_payment_method: m,
         p_gcash_reference: m === 'GCash' ? g.replace(/\s/g, '') : null,
@@ -1131,10 +1143,12 @@ $('#onr').onsubmit = async e => {
         if (!args.p_booking_ref)
             return er('Choose a confirmed booking.');
     } else {
-        const n = $('#or-n').value.trim(), ret = $('#or-r').value, sd = $('#or-sd').value;
-        if (!n)
-            return er('Enter the customer name.');
-        if (!orAcc.id() && !isName(n))
+        const fn = $('#or-fn').value.trim(), ln = $('#or-ln').value.trim(), ret = $('#or-r').value, sd = $('#or-sd').value;
+        if (!fn)
+            return er('Enter the customer\'s first name.');
+        if (!orAcc.id() && !ln)
+            return er('Enter the customer\'s last name.');
+        if (!orAcc.id() && (!isName(fn) || !isName(ln)))
             return er('The customer name can only contain letters.');
         if (!sd || sd < firstDay()) {
             syncRentalTimes();
@@ -1157,7 +1171,7 @@ $('#onr').onsubmit = async e => {
             $('#or-vf').focus();
             return er(idMsg);
         }
-        [args.p_first_name, args.p_last_name] = nameParts(n);
+        [args.p_first_name, args.p_last_name] = [fn, ln];
         if (orAcc.id()) {
             args.p_customer_id = orAcc.id();   // record it on the chosen account (supabase/102)
             args.p_number = (orAcc.account().number || '').trim() || null;
@@ -1177,7 +1191,7 @@ $('#onr').onsubmit = async e => {
         }
     }
     const what = orCart.map(x => `${STK.find(y => y.equipment_id === x.equipment_id).name} x${x.quantity}`).join(', '),
-        who = m === 'a' ? `for booking ${args.p_booking_ref}` : `for ${$('#or-n').value.trim()}${orAcc.id() ? ' (registered account)' : ''}, pick-up ${longDate($('#or-sd').value)} ${tlabel(+$('#or-st').value)}, return ${longDate($('#or-r').value)} ${tlabel(+$('#or-rt').value)}`;
+        who = m === 'a' ? `for booking ${args.p_booking_ref}` : `for ${`${$('#or-fn').value.trim()} ${$('#or-ln').value.trim()}`.trim()}${orAcc.id() ? ' (registered account)' : ''}, pick-up ${longDate($('#or-sd').value)} ${tlabel(+$('#or-st').value)}, return ${longDate($('#or-r').value)} ${tlabel(+$('#or-rt').value)}`;
     const yes = await askConfirm({
         title: 'Record this rental?',
         message: later
@@ -1286,7 +1300,7 @@ export async function startBooking({ studioId, studioName, date, hour, hours }) 
     onbTot();
     await onbHold();   // held for 2 minutes like any onsite booking
     if (!matchMedia('(pointer: coarse)').matches)
-        setTimeout(() => $('#ob-n').focus(), 80);
+        setTimeout(() => $('#ob-fn').focus(), 80);
 }
 
 /* Onsite rental. mode 'o' = outside rental (from, to = moments in ms, to may be left out for the usual 8 hours),

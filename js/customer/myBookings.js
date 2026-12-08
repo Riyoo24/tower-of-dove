@@ -963,15 +963,15 @@ function openReschedule(b) {
     };
 }
 
-/* "I'm running late": one extra 15 minutes (database: customer_running_late). The session still ends at its booked time. */
+/* "Hold my slot 15 min": one extra 15 minutes (database: customer_running_late). The session still ends at its booked time. */
 async function confirmRunningLate(btn) {
     const ref = btn.dataset.late;
     if (btn.dataset.busy)
         return;
     const ok = await askConfirm({
-        title: 'Tell the studio you are running late?',
+        title: 'Hold your slot for 15 more minutes?',
         message: `${ref} will be held for 15 more minutes. You can do this once. Your session still ends at its booked time, so a late start means less time in the studio. Pay the balance when you arrive.`,
-        ok: 'Yes, I am running late',
+        ok: 'Yes, hold my slot',
         cancel: 'Never mind'
     });
     if (!ok)

@@ -5,7 +5,7 @@
    ===================================================================== */
 
 import { notifyStatusChanges } from './alerts.js';
-import { loadGrace, loadReleases } from './noShow.js';
+import { loadGrace, loadReleases, loadRentalReleases } from './noShow.js';
 import { loadSwapOffers } from './swapChoice.js';
 import { state } from './state.js';
 import { sb } from '../config/supabaseClient.js';
@@ -398,6 +398,7 @@ async function loadMyRentalsNow() {
     state.ADDPAID = addPaid;
     await loadMyDamage();
     await loadSwapOffers();   // replacement items staff offered (customer/swapChoice.js)
+    await loadRentalReleases();   // release time of confirmed outside rentals with a balance, and which cancelled ones were no-shows (customer/noShow.js)
     rentalsLoaded = true;
     if (!isMember())
         applyAccessMode(true, true);   // no rentals yet: the guest sees the "Find your rental" form again

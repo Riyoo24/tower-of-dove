@@ -115,13 +115,16 @@ ACT['rep-open'] = async id => {
                 + (i.dismissed ? btn('rep-restore', `${i.incident_kind}|${i.ref_id}|${cid}`, 'Count again', 1)
                     : (i.counts && !(i.incident_kind === 'damage' && ['Unpaid', 'Pending'].includes(i.status)) ? btn('rep-note', `${i.incident_kind}|${i.ref_id}|${cid}|d`, 'Dismiss', 1) : ''))
         })),
-        ...nsList.map(x => ({
-            kind: 'noshow', ref: x.booking_ref, at: x.occurred_at,
-            what: esc(x.what ?? x.note ?? 'Released as a no-show') + (x.by_name ? ` <span class="mut">(${esc(x.by_name)})</span>` : ''),   // x.note: the older version of 82
-            dismissed: !!x.dismissed, counts: !x.dismissed, note: x.review_note, by: x.reviewed_by, noteAt: x.reviewed_at,
-            acts: x.event_id == null ? '' : btn('rep-note', `noshow|${x.event_id}|${cid}`, x.review_note ? 'Edit note' : 'Add note', 1)   // no event_id = the old 82 is still in the database: run the new 82
-                + (x.dismissed ? btn('rep-restore', `noshow|${x.event_id}|${cid}`, 'Count again', 1) : btn('rep-note', `noshow|${x.event_id}|${cid}|d`, 'Dismiss', 1))
-        }))
+        ...nsList.map(x => {
+            const nk = x.kind || 'noshow';   // 'rentalnoshow' = an outside rental released as a no-show (111_rental_no_show.sql): its event id is not a booking event id
+            return {
+                kind: 'noshow', ref: x.booking_ref, at: x.occurred_at,
+                what: esc(x.what ?? x.note ?? 'Released as a no-show') + (x.by_name ? ` <span class="mut">(${esc(x.by_name)})</span>` : ''),   // x.note: the older version of 82
+                dismissed: !!x.dismissed, counts: !x.dismissed, note: x.review_note, by: x.reviewed_by, noteAt: x.reviewed_at,
+                acts: x.event_id == null ? '' : btn('rep-note', `${nk}|${x.event_id}|${cid}`, x.review_note ? 'Edit note' : 'Add note', 1)   // no event_id = the old 82 is still in the database: run the new 82
+                    + (x.dismissed ? btn('rep-restore', `${nk}|${x.event_id}|${cid}`, 'Count again', 1) : btn('rep-note', `${nk}|${x.event_id}|${cid}|d`, 'Dismiss', 1))
+            };
+        })
     ].sort((a, b) => new Date(b.at) - new Date(a.at));
 
     const counting = k => items.filter(x => x.kind === k && x.counts && !x.dismissed).length;

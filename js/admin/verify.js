@@ -34,7 +34,8 @@ import {
     rentalBalance,
     setRental,
     revealRental,
-    addonWaitingBooking
+    addonWaitingBooking,
+    waitingArrival
 } from './rentals.js';
 import { needsCheckIn } from './checkInInfo.js';
 import { bookingTrail, extensionTrail, rentalTrail } from './trail.js';
@@ -423,7 +424,7 @@ async function drawRentalTx(tx) {
         const holdIssue = g.status === 'Approved' && replacementPending(g.ref);
         if (holdIssue)
             body += '<div class="alert warn">A replacement item is not settled yet. Swap the item (or wait for the customer\'s answer) before issuing the equipment.</div>';
-        const acts = holdIssue ? '' : g.status === 'Approved' ? btn('rn-issue', g.ref, addonWaitingBooking(g) ? startLabel(addonWaitingBooking(g)) : rIssue > 0.005 ? 'Collect balance & issue' : 'Issue equipment') : g.status === 'Active' ? btn('rn-ret', g.ref, 'Return everything') : '';
+        const acts = holdIssue ? '' : g.status === 'Approved' && waitingArrival(g) ? btn('rn-checkin', g.ref, 'Mark arrived') : g.status === 'Approved' ? btn('rn-issue', g.ref, addonWaitingBooking(g) ? startLabel(addonWaitingBooking(g)) : rIssue > 0.005 ? 'Collect balance & issue' : 'Issue equipment') : g.status === 'Active' ? btn('rn-ret', g.ref, 'Return everything') : '';
         body += `<div class="acts"><button class="btn line" data-close>Close</button>${acts}</div>`;
     }
 

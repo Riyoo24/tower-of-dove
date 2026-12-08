@@ -8,7 +8,7 @@
      The equipment side is drawn by equipCalendar.js; this file keeps the toolbar, Day / Week and the clicks for both.
    ===================================================================== */
 
-import { BK, STU } from './data.js';
+import { BK, FIRST_LOAD, STU } from './data.js';
 import { equipLegend, equipView, openEquipCell, openRental } from './equipCalendar.js';
 import { bkStatus, money, num, showDlg } from './helpers.js';
 import { spanOf } from './analytics.js';
@@ -137,6 +137,8 @@ function weekView(list) {
 export function renderCalendar() {
     const host = $('#cal');
     if (!host || pick || eqPick)   // a drag is in progress: the 15 second refresh must not wipe it
+        return;
+    if (!FIRST_LOAD)   // nothing loaded yet: keep the loading skeleton (shared/skeleton.js) instead of drawing "No studios yet."
         return;
     const list = mode === 'rooms' ? spans() : [];
     host.innerHTML = `<div class="print-head rp-head" aria-hidden="true"><b>Tower of Dove Music Studio</b><span>Calendar, ${mode === 'rooms' ? 'rooms' : 'equipment'} &middot; ${esc(oneDay() ? longDate(day) : 'week of ' + shortDate(mondayOf(day)))}</span></div>`

@@ -83,6 +83,9 @@ function showTab(id) {
     if (key !== id)
         history.replaceState(null, '', location.pathname + location.search + '#' + key);
     tabs.forEach(p => p.classList.toggle('on', p.id === key));
+    const firstTab = document.getElementById('tod-first-tab');   // the first-paint style from admin.html: the .on class takes over
+    if (firstTab)
+        firstTab.remove();
     if (typeof setActiveNav === 'function')
         setActiveNav(key);
     if (key === 'a-rep')

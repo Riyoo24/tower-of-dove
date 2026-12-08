@@ -9,7 +9,8 @@
 //            { "kind": "latefee", "ref": "TOD-1042" }                                "fully paid" receipt after the late fee of that rental is paid (staff only)
 //            { "kind": "replacement", "event": "offer", "offerId": 12 }              "choose your replacement item" email after staff pressed Let customer choose (staff only)
 //            { "kind": "replacement", "event": "swap", "detailId": 345 }             "your item was replaced" email after staff pressed Swap item (staff only)
-//            { "kind": "noshow" }                                                    reminder (~2 h before the start) and forfeiture (released no-show) emails; called every 5 minutes by
+//            { "kind": "noshow" }                                                    reminder (~2 h before the start / pick-up) and forfeiture (released no-show) emails of studio bookings AND
+//                                                                             outside rentals (111_rental_no_show.sql); called every 5 minutes by
 //                                                                             pg_cron (79_no_show_emails.sql) with the x-cron-secret header = secret CRON_SECRET
 //
 // Safety:
@@ -216,13 +217,24 @@ async function sendVerified(req: Request, db: any, cfg: Smtp, paymentId: number)
       if (outside) lines.push(['Pick-up', stamp(ro.pickup_date)]);
       lines.push(...cashPaidLines(pay));
       lines.push([outside ? 'Balance at pick-up' : 'Balance at the studio', left > 0.005 ? peso(left) : 'Paid in full']);
+      // no-show terms (111_rental_no_show.sql): when a balance is left on an outside rental, tell the customer until when the gear is held
+      let holdNote = '';
+      if (outside && left > 0.005) {
+        try {
+          const [{ data: rel }, { data: gm }] = await Promise.all([db.rpc('rental_release_at', { p_rental_order_id: ro.rental_order_id }), db.rpc('no_show_grace_minutes')]);
+          if (rel) {
+            lines.push(['Pay the balance by', stamp(rel)]);
+            holdNote = ` Please pay the balance at pick-up by ${clock(rel)}. If it is not paid and the equipment has not been picked up within ${Number(gm) || 15} minutes after your pick-up time, the rental is cancelled automatically, the equipment is released and the down payment is non-refundable.`;
+          }
+        } catch (_) { /* file 111 not run yet: no extra lines */ }
+      }
       receipt = {
         subject: `Your ${outside ? 'rental' : 'equipment add-on'} is verified - ${ro.rental_ref} - ${STUDIO}`,
         title: outside ? 'Your rental is verified!' : 'Your equipment add-on is verified!',
         label: outside ? 'Your rental reference code' : 'Rental reference code',
         ref: ro.rental_ref, lines,
         shot: '',
-        note: outside ? 'Staff verified your payment. Bring the same ID when you pick up the equipment.' : 'Staff verified your payment for the added equipment.',
+        note: outside ? 'Staff verified your payment. Bring the same ID when you pick up the equipment.' + holdNote : 'Staff verified your payment for the added equipment.',
       };
     } else {
       await release();
@@ -670,16 +682,17 @@ async function sendReplacement(req: Request, db: any, cfg: Smtp, body: any) {
   }
 }
 
-/* Reminder (~2 h before the start) and forfeiture (released no-show) emails. Called by pg_cron every 5 minutes (79_no_show_emails.sql).
+/* Reminder (~2 h before the start) and forfeiture (released no-show) emails, for studio bookings and (111_rental_no_show.sql) outside rentals.
+   Called by pg_cron every 5 minutes (79_no_show_emails.sql).
    Not callable from a browser: the x-cron-secret header must equal the CRON_SECRET secret. Each email is claimed first
-   (booking.no_show_reminder_sent_at / forfeit_email_sent_at), so it is sent once even if two runs overlap. */
+   (booking / rental_order .no_show_reminder_sent_at / forfeit_email_sent_at), so it is sent once even if two runs overlap. */
 async function sendNoShowJobs(req: Request, db: any, cfg: Smtp) {
   const secret = Deno.env.get('CRON_SECRET') ?? '';
   const got = req.headers.get('x-cron-secret') ?? '';
   if (!secret || got.length !== secret.length || [...got].reduce((d, c, i) => d | (c.charCodeAt(0) ^ secret.charCodeAt(i)), 0) !== 0)
     return json({ error: 'Not allowed.' }, 401);
 
-  const out = { reminders: 0, forfeits: 0, failed: 0 };
+  const out = { reminders: 0, forfeits: 0, rentalReminders: 0, rentalForfeits: 0, failed: 0 };
   const now = new Date();
   const nowIso = now.toISOString();
   const TWO_H = 2 * 60 * 60 * 1000;
@@ -779,6 +792,98 @@ async function sendNoShowJobs(req: Request, db: any, cfg: Smtp) {
       } catch (e) { console.error('forfeit error', (e as Error).message); out.failed++; }
     }
   }
+
+  // ---- 3. rentals (111_rental_no_show.sql): reminder, outside rental with a balance due, pick-up within 2 hours ----
+  const itemsOf = async (orderId: number) => {
+    const { data: det } = await db.from('rental_detail').select('quantity, equipment(name)').eq('rental_order_id', orderId);
+    return ((det ?? []) as any[]).map((d) => `${d.equipment?.name ?? 'Equipment'} x${d.quantity}`).join(', ');
+  };
+  try {
+    const { data: soonR, error: soonErr } = await db.from('rental_order')
+      .select('rental_order_id, rental_ref, customer_id, pickup_date, return_date, receipt_email')
+      .eq('rental_type', 'Outside').eq('status', 'Approved').is('no_show_reminder_sent_at', null).is('checked_in_at', null).not('receipt_email', 'is', null)
+      .gt('pickup_date', nowIso).lte('pickup_date', new Date(now.getTime() + TWO_H).toISOString())
+      .order('pickup_date').limit(25);
+    if (soonErr) throw soonErr;   // file 111 not run yet: no rental emails
+    for (const o of soonR ?? []) {
+      try {
+        const { data: bal } = await db.rpc('rental_balance_due', { p_rental_order_id: o.rental_order_id });
+        if (!(Number(bal) > 0.005)) continue;                     // nothing owed: no reminder needed
+        // rented or confirmed less than 2 h before the pick-up: the confirmation email just said it, so no second email
+        const { data: lastPay } = await db.from('payment').select('verified_at').eq('rental_order_id', o.rental_order_id).eq('status', 'Verified').order('verified_at', { ascending: false }).limit(1).maybeSingle();
+        if (lastPay?.verified_at && new Date(lastPay.verified_at).getTime() > new Date(o.pickup_date).getTime() - TWO_H) continue;
+        const { data: claimed } = await db.from('rental_order').update({ no_show_reminder_sent_at: nowIso })
+          .eq('rental_order_id', o.rental_order_id).eq('status', 'Approved').is('no_show_reminder_sent_at', null).select('rental_order_id').maybeSingle();
+        if (!claimed) continue;
+        try {
+          const [items, { data: rel }, { data: gm }, who] = await Promise.all([
+            itemsOf(o.rental_order_id),
+            db.rpc('rental_release_at', { p_rental_order_id: o.rental_order_id }),
+            db.rpc('no_show_grace_minutes'),
+            nameOf(o.customer_id),
+          ]);
+          const grace = Number(gm) || 15;
+          const lines: Line[] = [];
+          if (who.name) lines.push(['Name', who.name]);
+          lines.push(['Items', items], ['Pick-up', stamp(o.pickup_date)], ['Return', stamp(o.return_date)], ['Balance to pay', money(Number(bal))]);
+          if (rel) lines.push(['Gear held until', stamp(rel)]);
+          await deliver(cfg, o.receipt_email, {
+            subject: `Reminder: your rental pick-up is soon - ${o.rental_ref} - ${STUDIO}`,
+            title: 'Your rental pick-up is soon',
+            label: 'Your rental reference code',
+            ref: o.rental_ref, lines,
+            shot: '',
+            note: `Please arrive on time, bring the same ID and pay the balance at pick-up. If the balance is not paid and the equipment has not been picked up within ${grace} minutes after your pick-up time, the rental is cancelled automatically, the equipment is released and the down payment is non-refundable. Your return time does not change.`
+              + (who.member ? ' Running late? Open My rental and tap "I\'m running late" once for 15 extra minutes.' : ''),
+          });
+          out.rentalReminders++;
+        } catch (e) {
+          await db.from('rental_order').update({ no_show_reminder_sent_at: null }).eq('rental_order_id', o.rental_order_id);   // retry on the next run
+          console.error('rental reminder error', (e as Error).message);
+          out.failed++;
+        }
+      } catch (e) { console.error('rental reminder error', (e as Error).message); out.failed++; }
+    }
+
+    // ---- 4. rentals: forfeiture, released as a no-show in the last 6 hours ----
+    const { data: evR } = await db.from('rental_event').select('rental_order_id').eq('action', 'No-show').gte('at', new Date(now.getTime() - 6 * 3600 * 1000).toISOString()).limit(100);
+    const idsR = [...new Set((evR ?? []).map((e: any) => e.rental_order_id))];
+    if (idsR.length) {
+      const { data: relR } = await db.from('rental_order')
+        .select('rental_order_id, rental_ref, customer_id, pickup_date, return_date, down_payment, receipt_email')
+        .in('rental_order_id', idsR).eq('status', 'Cancelled').is('forfeit_email_sent_at', null).not('receipt_email', 'is', null).limit(25);
+      for (const o of relR ?? []) {
+        try {
+          const { data: claimed } = await db.from('rental_order').update({ forfeit_email_sent_at: nowIso })
+            .eq('rental_order_id', o.rental_order_id).eq('status', 'Cancelled').is('forfeit_email_sent_at', null).select('rental_order_id').maybeSingle();
+          if (!claimed) continue;
+          try {
+            const [items, { data: gm }, who] = await Promise.all([itemsOf(o.rental_order_id), db.rpc('no_show_grace_minutes'), nameOf(o.customer_id)]);
+            const grace = Number(gm) || 15;
+            const lines: Line[] = [];
+            if (who.name) lines.push(['Name', who.name]);
+            lines.push(['Items', items], ['Pick-up', stamp(o.pickup_date)], ['Status', 'Cancelled (no-show)']);
+            if (Number(o.down_payment) > 0) lines.push(['Down payment kept', money(Number(o.down_payment))]);
+            await deliver(cfg, o.receipt_email, {
+              subject: `Your rental was released - ${o.rental_ref} - ${STUDIO}`,
+              title: 'Your rental was released',
+              label: 'Your rental reference code',
+              ref: o.rental_ref, lines,
+              shot: '',
+              note: `The balance was not paid and the equipment was not picked up within ${grace} minutes after the pick-up time, so the rental was cancelled and the equipment was released for other customers. As stated in the rental terms, the payment already made is non-refundable.`
+                + (who.member ? ' You can rent again from the website (Rent tab).' : ' You are welcome to rent again on our website.')
+                + (CONTACT ? ` If you think this is a mistake, contact us at ${CONTACT}.` : ' If you think this is a mistake, please contact the studio.'),
+            });
+            out.rentalForfeits++;
+          } catch (e) {
+            await db.from('rental_order').update({ forfeit_email_sent_at: null }).eq('rental_order_id', o.rental_order_id);
+            console.error('rental forfeit error', (e as Error).message);
+            out.failed++;
+          }
+        } catch (e) { console.error('rental forfeit error', (e as Error).message); out.failed++; }
+      }
+    }
+  } catch (e) { console.error('rental no-show emails skipped', (e as Error).message); }
   return json({ ok: true, ...out });
 }
 
