@@ -147,11 +147,17 @@
                                 <section class="card wi-sec">
                                     <h3>Customer</h3>
                                     <div class="wi-acc acc-pick" id="ob-acc"></div>   <!-- registered-account search: drawn by js/admin/onsite.js -->
-                                    <div class="wi-row c3">
+                                    <div class="wi-row c2">
                                         <div>
-                                            <label for="ob-n">Customer name <span class="req" aria-hidden="true">*</span></label>
-                                            <input id="ob-n" data-letters required aria-required="true" autocomplete="off">
+                                            <label for="ob-fn">First name <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="ob-fn" data-letters required aria-required="true" autocomplete="off">
                                         </div>
+                                        <div>
+                                            <label for="ob-ln">Last name <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="ob-ln" data-letters required aria-required="true" autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <div class="wi-row c2">
                                         <div>
                                             <label for="ob-p">Phone <span class="req" aria-hidden="true">*</span></label>
                                             <input id="ob-p" type="tel" data-phone inputmode="tel" autocomplete="off" maxlength="15" placeholder="e.g. 0917 123 4567" required aria-required="true">
@@ -242,9 +248,15 @@
                                     <div class="wi-acc acc-pick" id="or-accw"></div>   <!-- registered-account search (outside rent): drawn by js/admin/onsite.js -->
                                     <div class="wi-row c2">
                                         <div>
-                                            <label for="or-n">Customer name <span class="req" aria-hidden="true">*</span></label>
-                                            <input id="or-n" data-letters required aria-required="true" autocomplete="off">
+                                            <label for="or-fn">First name <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="or-fn" data-letters required aria-required="true" autocomplete="off">
                                         </div>
+                                        <div>
+                                            <label for="or-ln">Last name <span class="req" aria-hidden="true">*</span></label>
+                                            <input id="or-ln" data-letters required aria-required="true" autocomplete="off">
+                                        </div>
+                                    </div>
+                                    <div class="wi-row c2">
                                         <div id="or-emw">
                                             <label for="or-em">Email for the receipt</label>
                                             <input id="or-em" type="email" aria-required="true" inputmode="email" autocomplete="off" maxlength="254" placeholder="name@gmail.com">
