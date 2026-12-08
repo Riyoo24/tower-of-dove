@@ -199,100 +199,219 @@
             + '<div class="sk-row">' + bar('30%', 'sk-wi-t') + bar('38%', 'sk-btn') + '</div></li>';
     }
 
-    /* ---- Reports: tab rows, then the title card, four number cards and a table (same boxes as admin/reports.js) ---- */
-    function rpTabs(n) {
-        return bar('44px', 'sk-h') + many(n, function (i) { return bar(['58px', '70px', '84px', '104px', '92px'][i % 5], 'sk-tabpill'); });
+    /* =====================================================================
+       Admin placeholders. Each one is built from the REAL classes and the same order of elements as the module it
+       stands in for (tabs, filter row, table with the real column order, group rows, cards), so the shape on screen
+       before the data arrives is the shape after it. Static words (column headings, tab names, button names) keep
+       their real width as a grey strip (.sk-gt, .sk-g); only the data is a plain bar (.sk-c).
+       Styles: css/admin-skeleton.css. Every admin placeholder is wrapped in .sk-adm (display: contents), so it adds no box.
+       ===================================================================== */
+    var F = [1, 0.8, 0.92, 0.68, 0.86];   // width factors, so cells in a column are not all the same
+    var BADGES = ['Confirmed', 'Pending', 'Completed'];
+    function cb(w, i) { return '<i class="sk-b sk-c" style="width:' + Math.round(w * F[(i || 0) % F.length]) + 'px"></i>'; }
+    function gt(txt) { return '<span class="sk-gt">' + txt + '</span>'; }                       // a heading word as a grey strip of the same width
+    function gbtn(txt, cls) { return '<span class="btn ' + (cls || 'sm line') + ' sk-g" aria-hidden="true">' + txt + '</span>'; }
+    function gbadge(txt) { return '<span class="b sk-ghost">' + txt + '</span>'; }
+    function gtabs(list, cls) {
+        return '<div class="tabs ' + (cls || '') + '" aria-hidden="true">' + list.map(function (t) { return '<button type="button" tabindex="-1" class="sk-g">' + t + '</button>'; }).join('') + '</div>';
     }
-    function rpBody() {
-        return '<div class="card sk" aria-hidden="true">' + SR + '<div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">'
-            + '<div style="min-width:0;flex:1 1 320px">' + bar('26%', 'sk-h') + bar('64%') + '</div>'
-            + '<div class="sk-row">' + bar('112px', 'sk-btn') + bar('112px', 'sk-btn') + '</div></div></div>'
-            + '<div class="grid g4" style="margin-top:16px" aria-hidden="true">' + many(4, ovKpi) + '</div>'
-            + '<div class="card" style="margin-top:16px">' + table(5, 6) + '</div>';
+    /* a filter row of dropdowns: same .row as the real one; each select is a grey box of the select's own height */
+    function gselects(widths, rowStyle) {
+        return '<div class="row sk-sels" style="' + (rowStyle || 'justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px') + '" aria-hidden="true">'
+            + widths.map(function (w) { return '<span class="sk-g sk-sel" style="width:' + w + 'px"></span>'; }).join('') + '</div>';
     }
-
-    /* ---- Calendar: toolbar, date title and the Day grid of four studios (same boxes as admin/calendar.js, 12 hours of 52px) ---- */
-    function calBoard() {
-        var blocks = [[10, 70], [150, 104], [330, 52], [28, 52], [210, 70], [400, 104], [90, 52], [270, 70]];
-        var cols = many(4, function (c) {
-            var b = '';
-            [c * 2, c * 2 + 1].forEach(function (k) {
-                var q = blocks[k % blocks.length];
-                b += '<i class="sk-b" style="position:absolute;left:6px;right:6px;top:' + q[0] + 'px;height:' + q[1] + 'px;border-radius:8px"></i>';
-            });
-            return '<div class="cal-col"><div class="cal-colh" aria-hidden="true">' + bar(['58%', '52%', '62%', '56%'][c], 'sk-h') + bar('44%') + '</div>'
-                + '<div class="cal-plot" style="height:624px">' + b + '</div></div>';
-        });
-        var hrs = many(12, function () { return '<span style="height:52px">' + bar('34px') + '</span>'; });
-        return '<div class="sk" role="status" aria-label="Loading the calendar">' + SR
-            + '<div class="cal-bar" aria-hidden="true"><div class="cal-nav">' + bar('34px', 'sk-btn') + bar('62px', 'sk-btn') + bar('34px', 'sk-btn') + bar('140px', 'sk-btn') + '</div>'
-            + bar('128px', 'sk-btn') + bar('96px', 'sk-btn') + '<span style="margin-left:auto">' + bar('104px', 'sk-btn') + '</span></div>'
-            + '<div class="row cal-title" style="justify-content:flex-start;gap:14px" aria-hidden="true">' + bar('220px', 'sk-h') + bar('300px') + '</div>'
-            + '<div class="tw cal-scroll" aria-hidden="true"><div class="cal-day" style="--n:4;--row:52px">'
-            + '<div class="cal-time"><div class="cal-colh"><b>&nbsp;</b><span>&nbsp;</span></div><div class="cal-hours">' + hrs + '</div></div>' + cols + '</div></div></div>';
+    function adm(html, label) {
+        return '<div class="sk sk-adm" role="status" aria-label="' + (label || 'Loading') + '">' + SR + html + '</div>';
     }
-    /* ---- Audit Trail: same table as admin/audit.js draws while it loads (25 rows of 6 cells) ---- */
-    function auditRows() {
-        return '<div class="sk sk-table al-sk" role="status" aria-label="Loading the audit trail">' + SR
-            + '<div class="sk-tr sk-th" aria-hidden="true">' + many(6, function () { return bar('52%'); }) + '</div>'
-            + many(25, function (r) {
-                return '<div class="sk-tr" aria-hidden="true">' + many(6, function (c) { return bar(W[(r * 3 + c * 5) % W.length]); }) + '</div>';
-            }) + '</div>';
+    /* one table cell from a spec: a number = a bar of that width, 'badge' / 'badge:Text', 'btn:Text', or ready HTML */
+    function cell(spec, r) {
+        if (typeof spec === 'number')
+            return cb(spec, r);
+        if (spec.charAt(0) === '<')
+            return spec;
+        var p = spec.split(':');
+        if (p[0] === 'badge')
+            return gbadge(p[1] || BADGES[r % 3]);
+        if (p[0] === 'btn')
+            return gbtn(p.slice(1).join(':'));
+        return '';
     }
-
-    /* ---- Equipment Management: the real table (same headings, 52px thumbnail rows), cells shimmer ---- */
-    function eqTable() {
-        var heads = ['Equipment', 'Category', 'Owned', 'Out of service', 'Avail.', 'In use', 'Add-on price', 'Outside price', 'Rent options', 'Status', '<span class="eq-sr">More actions</span>'];
-        var row = function (r) {
-            return '<tr aria-hidden="true">'
-                + '<td><div class="eqc"><i class="sk-b" style="width:52px;height:52px;border-radius:8px;flex:none"></i><div style="flex:1;min-width:0">'
-                + bar(['78%', '64%', '86%', '70%'][r % 4], 'sk-h') + '<div style="height:6px"></div>' + bar(['56%', '72%', '48%', '62%'][r % 4]) + '</div></div></td>'
-                + '<td>' + bar('70%') + '</td><td>' + bar('24px') + '</td><td>' + bar('24px') + '</td><td>' + bar('24px') + '</td><td>' + bar('24px') + '</td>'
-                + '<td>' + bar('80%') + '</td><td>' + bar('80%') + '</td>'
-                + '<td><div class="stk">' + bar('64px', 'sk-pill') + bar('64px', 'sk-pill') + '</div></td>'
-                + '<td>' + bar('64px', 'sk-pill') + '</td><td>' + bar('28px', 'sk-pill') + '</td></tr>';
+    var two = function (w, r) { return '<span class="sk-two">' + cb(w, r) + cb(w * 0.66, r + 2) + '</span>'; };
+    /* cols = [heading, cell spec, optional class]; o.rows = row count; o.cls = <table> class; o.wrap = box class;
+       o.open / o.closed = titles of the group rows (the .grp-row of tblGrouped: the closed group sits after the rows) */
+    function gtable(cols, o) {
+        var cn = cols.length, wrap = o.wrap || 'tw';
+        var grp = function (t) {
+            return '<tr class="grp-row"><td colspan="' + cn + '"><span class="grp-btn"><span class="grp-t">' + gt(t) + '</span><span class="grp-n">' + gt('00') + '</span></span></td></tr>';
         };
-        return '<div class="tw sk" role="status" aria-label="Loading equipment">' + SR + '<table><thead><tr>'
-            + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + many(7, row) + '</tbody></table></div>';
+        var th = cols.map(function (c) { return '<th' + (c[2] ? ' class="' + c[2] + '"' : '') + '>' + (c[0] ? gt(c[0]) : '') + '</th>'; }).join('');
+        var rows = many(o.rows, function (r) {
+            return '<tr' + (o.rowCls ? ' class="' + o.rowCls + '"' : '') + '>' + cols.map(function (c) {
+                return '<td' + (c[2] ? ' class="' + c[2] + '"' : '') + '>' + cell(c[1], r) + '</td>';
+            }).join('') + '</tr>';
+        });
+        return '<div class="' + wrap + ' sk-tw" aria-hidden="true"><table class="' + (o.cls || '') + (o.open ? ' grouped' : '') + '"><thead><tr>' + th + '</tr></thead><tbody>'
+            + (o.open ? grp(o.open) : '') + rows + (o.closed ? grp(o.closed) : '') + (o.foot || '') + '</tbody></table></div>';
     }
-    /* ---- Studio management: the real studio card (photo, name + badge, text, size line, price + grip, three buttons) ---- */
-    function studioCard(i) {
-        return '<div class="card sx-card sk" aria-hidden="true">' + (i ? '' : SR)
-            + '<div class="ph sk-b"></div>'
-            + '<div class="row">' + bar('46%', 'sk-h') + bar('64px', 'sk-pill') + '</div>'
-            + '<p class="mut">' + bar('92%') + '</p>'
-            + '<div class="mut sx-meta">' + bar('34%') + bar('46%') + '</div>'
-            + '<div class="sx-foot"><div class="sx-top">' + bar('28%', 'sk-h') + bar('72px', 'sk-btn') + '</div>'
-            + '<div class="sx-act">' + many(3, function () { return bar('100%', 'sk-btn'); }) + '</div></div></div>';
+
+    /* ---- Bookings (#abk is the card): status tabs, then the table with its two groups ---- */
+    function abk() {
+        return adm(gtabs(['All', 'Pending', 'Confirmed', 'Active', 'Completed', 'Cancelled', 'Rejected'])
+            + gtable([['Reference', 78], ['Customer', 104], ['Studio', 66], ['Date', 56], ['Time', 66], ['Duration', 40], ['Arrived', 84], ['Status', 'badge'], ['Payment', 'badge'], ['Actions', 'btn:Actions &#9662;']],
+                { rows: 6, cls: 'bk-tbl', open: 'Active and upcoming', closed: 'Past and closed' }), 'Loading bookings');
+    }
+    /* ---- Studio sessions: one card per studio, in the order of sessions.js card() ---- */
+    function ssCard() {
+        var l = function (tag, cls, w) { return '<' + tag + ' class="' + cls + ' sk-ln" style="width:' + w + '">&#8203;<i class="sk-b" style="width:100%"></i></' + tag + '>'; };
+        return '<article class="card ss-card sk-ss" aria-hidden="true">'
+            + '<div class="ss-head"><div class="ss-title"><i class="ss-lamp free sk-b"></i>' + l('h3', '', '96px') + '</div><span class="b sk-ghost">Available</span></div>'
+            + '<div class="ss-who"><div class="ss-cust">' + l('span', '', '140px') + '</div>' + l('span', 'ss-when', '120px') + '</div>'
+            + '<div class="ss-time"><div class="ss-line"><b class="ss-status sk-ln" style="width:110px">&#8203;<i class="sk-b" style="width:100%"></i></b>' + l('span', 'ss-sub', '150px') + '</div>'
+            + '<div class="ss-bar" aria-hidden="true"><i style="width:0"></i></div>'
+            + '<div class="ss-ends"><span class="sk-ln" style="width:56px">&#8203;<i class="sk-b" style="width:100%"></i></span><span class="sk-ln" style="width:56px">&#8203;<i class="sk-b" style="width:100%"></i></span></div></div>'
+            + '<div class="ss-foot"><span class="btn ss-btn sk-g">Start session</span><span class="btn ss-btn line sk-g">Extend</span></div></article>';
+    }
+    function asess() {
+        return adm('<div class="ss-grid">' + many(4, ssCard) + '</div>', 'Loading studio sessions');
+    }
+    /* ---- Calendar: toolbar, title row, then the day grid (time column + one column per studio) ---- */
+    function acal() {
+        var ROW = 52, N = 4, HRS = 12;
+        var blocks = [[[1, 2], [6, 1.5]], [[3, 1], [7, 2]], [[0, 1.5], [4, 2]], [[2, 2], [8, 1]]];   // [first hour, hours], two booking blocks per studio column
+        var col = many(N, function (c) {
+            var b = blocks[c % blocks.length].map(function (s) {
+                return '<i class="sk-b sk-calb" style="top:' + Math.round(s[0] * ROW) + 'px;height:' + Math.round(s[1] * ROW - 2) + 'px"></i>';
+            }).join('');
+            return '<div class="cal-col"><div class="cal-colh"><b class="sk-ln" style="width:70px">&#8203;<i class="sk-b" style="width:100%"></i></b><span class="sk-ln" style="width:96px">&#8203;<i class="sk-b" style="width:100%"></i></span></div>'
+                + '<div class="cal-plot" style="height:' + HRS * ROW + 'px">' + b + '</div></div>';
+        });
+        var hours = many(HRS, function () { return '<span style="height:' + ROW + 'px">' + gt('10 AM') + '</span>'; });
+        return adm('<div class="cal-bar no-print" aria-hidden="true"><div class="cal-nav">' + gbtn('&lsaquo;', 'sm line cal-ic') + gbtn('Today') + gbtn('&rsaquo;', 'sm line cal-ic') + '<span class="sk-g sk-sel" style="width:150px"></span></div>'
+            + gtabs(['Rooms', 'Equipment'], 'cal-seg') + gtabs(['Day', 'Week'], 'cal-seg') + gbtn('Print / PDF') + '</div>'
+            + '<div class="row cal-title" style="justify-content:flex-start;gap:14px" aria-hidden="true"><h2 class="sk-ln" style="width:260px">&#8203;<i class="sk-b" style="width:100%"></i></h2><span class="cal-legend">' + many(5, function (i) { return '<span>' + gt(['Pending', 'Confirmed', 'In session', 'Completed', 'Free'][i]) + '</span>'; }) + '</span></div>'
+            + '<p class="mut sk-ln" style="margin:0 0 8px;width:min(420px,80%)" aria-hidden="true">&#8203;<i class="sk-b" style="width:100%"></i></p>'
+            + '<div class="tw cal-scroll sk-tw" aria-hidden="true"><div class="cal-day" style="--n:' + N + ';--row:' + ROW + 'px"><div class="cal-time"><div class="cal-colh"><b>&nbsp;</b><span>&nbsp;</span></div><div class="cal-hours">' + hours + '</div></div>' + col + '</div></div>', 'Loading calendar');
+    }
+    /* ---- Studio management: the studio cards, same order as studios.js (photo, name + status, text, facts, price + drag, buttons) ---- */
+    function sxCard() {
+        var l = function (tag, w, st) { return '<' + tag + ' class="sk-ln" style="width:' + w + (st || '') + '">&#8203;<i class="sk-b" style="width:100%"></i></' + tag + '>'; };
+        return '<div class="card sx-card sk-sx" aria-hidden="true"><div class="ph sk-b"></div>'
+            + '<div class="row"><h3 class="sk-ln" style="width:90px">&#8203;<i class="sk-b" style="width:100%;height:16px"></i></h3><span class="b sk-ghost">Available</span></div>'
+            + '<p class="mut sk-ln" style="width:80%">&#8203;<i class="sk-b" style="width:100%"></i></p>'
+            + '<div class="mut sx-meta">' + l('span', '90px') + l('span', '130px') + '</div>'
+            + '<div class="sx-foot"><div class="sx-top"><b class="sk-ln" style="width:80px">&#8203;<i class="sk-b" style="width:100%"></i></b><span class="sx-seg"><span class="sx-grip sk-g">&#8942;&#8942; Drag</span></span></div>'
+            + '<div class="sx-act"><span class="btn sk-g">Edit</span><span class="btn sk-g">Disable</span><span class="btn line sk-g">Delete</span></div></div></div>';
+    }
+    /* ---- Equipment: the card holds a table with the real 11 columns; the first one is thumbnail + name + one line ---- */
+    function aeq() {
+        var eqc = '<div class="eqc"><div class="eqthumb sk-b"></div><div>' + cb(120, 0) + '<div class="mut eqd">' + cb(150, 1) + '</div></div></div>';
+        var chips = '<div class="stk"><span class="chip sk-g">Add-on</span><span class="chip sk-g">Outside</span></div>';
+        return adm(gtable([['Equipment', eqc], ['Category', 70], ['Owned', 24], ['Out of service', 24], ['Avail.', 24], ['In use', 24], ['Add-on price', 56], ['Outside price', 56], ['Rent options', chips], ['Status', 'badge'], ['', '<span class="btn sm line menu-btn eq-more sk-g"><svg viewBox="0 0 24 24" aria-hidden="true"></svg></span>']],
+            { rows: 6 }), 'Loading equipment');
+    }
+    /* ---- Rentals (#arn is not a card): source dropdown, status tabs, then a card holding the grouped table ---- */
+    function arn() {
+        return adm(gselects([190], 'margin-bottom:10px;justify-content:flex-start')
+            + gtabs(['All', 'Pending', 'To issue', 'In Use', 'Due today', 'Overdue', 'Returned', 'Rejected'])
+            + '<div class="card" aria-hidden="true">' + gtable([['Order', 78], ['Customer', 110], ['Items', 96], ['Rent type', 76], ['Status', 'badge'], ['Actions', 'btn:Actions &#9662;']],
+                { rows: 5, open: 'In use and upcoming', closed: 'Past and closed' }) + '</div>', 'Loading rentals');
+    }
+    /* ---- Payments (#apy is the card): three dropdowns, status tabs, grouped table ---- */
+    function apy() {
+        return adm(gselects([200, 200, 200]) + gtabs(['All', 'Pending', 'Unpaid', 'Verified', 'Rejected'])
+            + gtable([['Reference', 78], ['Customer', 110], ['Amount', 60], ['Method', 56], ['Payment reference', 100], ['Status', 'badge'], ['Actions', 'btn:Verify']],
+                { rows: 5, open: 'Open payments', closed: 'Past and closed' }), 'Loading payments');
+    }
+    /* ---- Customers (#acu is the card) ---- */
+    function acu() {
+        return adm(gtable([['Name', 112], ['Phone', 90], ['Account', 70], ['Bookings', 24], ['Rentals', 24], ['Total spent', 60], ['Status', 44], ['', 'btn:History']], { rows: 8 }), 'Loading customers');
+    }
+    /* ---- Settings > Staff accounts: owner sees Name, Email, Role, Status, Actions; staff see the first, third and fourth ---- */
+    function stf() {
+        var owner = true;
+        try { owner = (JSON.parse(localStorage.getItem('tod_user') || 'null') || {}).role !== 'staff'; } catch (e) { /* storage blocked: draw the owner table */ }
+        var cols = owner ? [['Name', 104], ['Email', 150], ['Role', 90], ['Status', 44], ['Actions', '<span class="sk-btns">' + gbtn('Reset password') + gbtn('Deactivate') + '</span>']]
+            : [['Name', 104], ['Role', 90], ['Status', 44]];
+        return adm(gtable(cols, { rows: 3 }), 'Loading staff accounts');
+    }
+    /* ---- Reports: Period tabs, Report tabs, title card, four number cards, trend chart, two ring panels (Analytics, the first report) ---- */
+    function rpTabs(lbl, list) {
+        return '<span class="mut sk-ln" style="align-self:center;margin-right:4px;width:' + (lbl.length * 8) + 'px" aria-hidden="true">&#8203;<i class="sk-b" style="width:100%"></i></span>'
+            + list.map(function (t) { return '<button type="button" tabindex="-1" class="sk-g" aria-hidden="true">' + t + '</button>'; }).join('');
+    }
+    function rpHead() {
+        return '<div class="card sk-rphead" style="margin-bottom:16px" aria-hidden="true"><div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="min-width:0;flex:1 1 320px">'
+            + '<h2 class="sk-ln" style="width:200px">&#8203;<i class="sk-b" style="width:100%;height:18px"></i></h2><p class="mut sk-ln" style="width:min(520px,90%)">&#8203;<i class="sk-b" style="width:100%"></i></p></div>'
+            + '<div class="rp-export no-print">' + gbtn('Download CSV') + gbtn('Save as PDF') + '</div></div></div>';
+    }
+    function rpKpi(i) {
+        return '<div class="card kpi sk" aria-hidden="true">' + lni('50%') + '<div class="num sk-ln">&#8203;<i class="sk-b" style="width:46%;height:26px"></i></div>' + lni('72%') + '</div>';
+    }
+    function rpChart() {
+        return '<div class="card tc" style="margin-top:16px" aria-hidden="true"><div class="tc-hd"><div><h3 class="sk-ln" style="width:180px">&#8203;<i class="sk-b" style="width:100%"></i></h3><div class="tc-row"><div class="tc-val sk-ln" style="width:90px">&#8203;<i class="sk-b" style="width:100%;height:26px"></i></div></div></div></div><div class="tc-plot sk-plot">' + chartShape() + '</div></div>';
+    }
+    function rpPanel() {
+        return '<div class="card" aria-hidden="true"><h3 class="sk-ln" style="width:150px">&#8203;<i class="sk-b" style="width:100%"></i></h3><p class="mut sk-ln" style="margin:2px 0 8px;width:70%">&#8203;<i class="sk-b" style="width:100%"></i></p>'
+            + '<div class="sk-ring"><i class="sk-b sk-donut"></i><span class="sk-legend">' + many(3, function (i) { return cb(110, i); }) + '</span></div></div>';
+    }
+    function rp() {
+        return adm(rpHead() + '<div class="grid g4">' + many(4, rpKpi) + '</div>' + rpChart() + '<div class="grid ge" style="margin-top:16px">' + rpPanel() + rpPanel() + '</div>', 'Loading report');
+    }
+    /* the line / area chart shape used in Overview and Reports: grid lines and a soft wave, in the real .tc-plot box */
+    function chartShape() {
+        return '<svg viewBox="0 0 700 150" preserveAspectRatio="none" aria-hidden="true">'
+            + [30, 70, 110, 150].map(function (y) { return '<line class="tc-grid" x1="0" x2="700" y1="' + y + '" y2="' + y + '"/>'; }).join('')
+            + '<path class="sk-wave" d="M0 120 C70 100 110 70 175 82 S290 120 350 78 S470 30 540 60 S650 90 700 50 L700 150 L0 150 Z"/></svg>';
+    }
+    /* ---- Transaction Records: date presets + step bar, then the records table (real .cr-tbl columns and cell classes) ---- */
+    function crPre() {
+        var P = ['All dates', 'Today', 'Yesterday', 'This week', 'This month', 'Custom range'];
+        return '<div class="sk-q" aria-hidden="true" style="display:contents"><div class="rp-chips">' + P.map(function (t) { return '<span class="rp-pill sk-g">' + t + '</span>'; }).join('') + '</div>'
+            + '<div class="rp-step"><span class="rp-btn rp-stp sk-g">&lsaquo;</span><span class="rp-rng sk-ln" style="width:170px">&#8203;<i class="sk-b" style="width:100%"></i></span><span class="rp-btn rp-stp sk-g">&rsaquo;</span></div></div>';
+    }
+    function crBox() {
+        var cus = '<b class="sk-ln" style="display:block;width:100px">&#8203;<i class="sk-b" style="width:100%"></i></b>';
+        var sub = function (w, r) { return '<span class="rc-sub mut">' + cb(w, r) + '</span>'; };
+        return adm(gtable([['Reference', 76, 'c-ref'], ['Customer', cus, 'c-cus'], ['Channel', 48, 'c-chn'], ['Service type', '<span class="cr-chip sk-g">Studio Booking</span>', 'c-svc'], ['Studio', 56, 'c-stu'],
+            ['Date', 56, 'c-dat'], ['Status', 'badge:Completed', 'c-sta'], ['Total', 60, 'c-amt c-tot'], ['', 'btn:Details', 'c-det']],
+            { rows: 10, wrap: 'cr-scroll', cls: 'cr-tbl', rowCls: 'cr-r' }), 'Loading transaction records');
+    }
+    /* ---- Audit trail: the same real .al-tbl columns; rows = one page (js/admin/audit.js) ---- */
+    function auditBox(n) {
+        var who = '<span class="al-name sk-ln" style="display:inline-block;width:90px">&#8203;<i class="sk-b" style="width:100%"></i></span>';
+        var when = '<b class="sk-ln" style="display:block;width:70px">&#8203;<i class="sk-b" style="width:100%"></i></b><span class="mut sk-ln" style="display:block;width:50px">&#8203;<i class="sk-b" style="width:100%"></i></span>';
+        return adm(gtable([['Time', when, 'c-time'], ['Staff', who, 'c-who'], ['Action', '<span class="al-chip sk-g">Payment verified</span>', 'c-act'], ['Description', 220, 'c-desc'], ['Reference', 76, 'c-ref'], ['', 'btn:Details', 'c-det']],
+            { rows: n || 10, wrap: 'al-scroll', cls: 'al-tbl', rowCls: 'al-r' }), 'Loading the audit trail');
     }
 
     var PLAN = [
         // admin
         ['#ovk', function () { return many(4, ovKpi); }],
-        ['#bars', function () { return '<div class="sk tc-sk" aria-hidden="true">' + SR + '<span class="sk-b" style="display:block;height:100%;border-radius:8px"></span></div>'; }],   // the line chart: one shimmer block
+        ['#bars', function () { return '<div class="sk tc-sk" aria-hidden="true">' + SR + chartShape() + '</div>'; }],   // the line chart: grid lines and a soft wave
         ['#rkpi', function () { return many(3, ovRet); }],
         ['#ost', function () { return many(4, ovStudio); }],      // four studio tiles (the real list is drawn from the studios table)
         ['#ovl', function () { return many(8, ovRow); }],         // Needs attention always has 8 rows
-        ['#abk', function () { return table(7, 7, 5); }],
-        ['#asess', function () { return many(2, panel); }],
-        ['#ast', function () { return many(4, studioCard); }],
-        ['#aeq', eqTable],
-        ['#arn', function () { return '<div class="card">' + table(7, 7, 5) + '</div>'; }],   // same boxes as Bookings: a card with filter tabs and a 7-column table
-        ['#apy', function () { return table(7, 6, 4); }],
+        ['#abk', abk],
+        ['#asess', asess],
+        ['#ast', function () { return many(4, sxCard); }],
+        ['#aeq', aeq],
+        ['#arn', arn],
+        ['#apy', apy],
         // admin: Transaction Records, Onsite booking, Onsite rental
         ['#cr-kp', function () { return many(5, crKpi); }],
-        ['#cr-box', function () { return table(9, 10); }],
+        ['#cr-pre', crPre, true],   // the date presets and the period stepper (quiet: cleared, not replaced by a message, when loading fails)
+        ['#cr-box', crBox],
         ['#ob-studios', function () { return many(4, wiTile); }],
         ['#ob-slots', wiSlots],
         ['#or-cats', function () { return many(5, wiCat); }],
         ['#or-eq', function () { return many(6, wiEq); }],
-        ['#acu', function () { return table(6, 6); }],
-        ['#stf', function () { return table(4, 3); }],
-        ['#cal', calBoard],
-        ['#aud', auditRows],
-        ['#rp-p', function () { return rpTabs(4); }, true],   // Reports: the "Period" tabs
-        ['#rp-t', function () { return rpTabs(5); }, true],   // Reports: the "Report" tabs
-        ['#rp', rpBody],
+        ['#acu', acu],
+        ['#stf', stf],
+        ['#cal', acal],
+        ['#aud', function () { return auditBox(25); }],
+        ['#rp-p', function () { return adm(rpTabs('Period', ['Today', 'Week', 'Month', 'Custom range']), 'Loading').replace('class="sk sk-adm"', 'class="sk-q sk-adm"'); }, true],   // Reports: the "Period" tabs
+        ['#rp-t', function () { return adm(rpTabs('Report', ['Analytics', 'Booking', 'Sales', 'Rental', 'Customer', 'Inventory', 'Returns']), 'Loading').replace('class="sk sk-adm"', 'class="sk-q sk-adm"'); }, true],   // Reports: the "Report" tabs
+        ['#rp', rp],
         // customer
         ['#cs', function () { return many(4, roomTab); }],            // the four room tabs of Book a studio
         ['#eq', function () { return many(6, card); }],
@@ -450,7 +569,7 @@
             location.reload();
     });
 
-    window.todSkeleton = { fail: fail, avail: avail, account: accountPanel, slots: wiSlots };
+    window.todSkeleton = { fail: fail, avail: avail, account: accountPanel, slots: wiSlots, audit: auditBox };
     if (found.length)
         setTimeout(fail, 25000);
 })();

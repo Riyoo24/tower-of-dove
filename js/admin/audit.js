@@ -145,15 +145,9 @@ const COLS = 'audit_id,created_at,actor_user_id,actor_name,actor_role,action,cat
 
 const box = () => $('#aud');
 
-const bar = (w, cls) => `<i class="sk-b${cls ? ' ' + cls : ''}" style="width:${w}"></i>`;
-
-/* the same placeholder markup as shared/skeleton.js (table), with the same number of rows as a page */
+/* the loading placeholder is drawn by shared/skeleton.js (the same real .al-tbl columns as the rows below), with one page of rows */
 function skeleton() {
-    const W = ['62%', '78%', '48%', '70%', '56%', '84%', '44%', '66%'];
-    const rows = Array.from({ length: PAGE }, (_, r) =>
-        `<div class="sk-tr" aria-hidden="true">${Array.from({ length: 6 }, (__, c) => bar(W[(r * 3 + c * 5) % W.length])).join('')}</div>`).join('');
-    return `<div class="sk sk-table al-sk" role="status" aria-label="Loading the audit trail"><span class="sk-sr">Loading</span>`
-        + `<div class="sk-tr sk-th" aria-hidden="true">${Array.from({ length: 6 }, () => bar('52%')).join('')}</div>${rows}</div>`;
+    return window.todSkeleton && window.todSkeleton.audit ? window.todSkeleton.audit(PAGE) : '<div class="sk"><span class="sk-sr">Loading</span></div>';
 }
 
 function stateBox(html) {

@@ -1,0 +1,178 @@
+/* =====================================================================
+   admin-skeleton.css - loading placeholders of the admin pages (markup: js/shared/skeleton.js, "Admin placeholders")
+   ---------------------------------------------------------------------
+   Every placeholder uses the REAL classes of the module it stands in for, so tables, tabs, cards and toolbars
+   keep their real size and arrangement. Three kinds of grey shape:
+     .sk-g   a real button / tab / chip with its text hidden: same size as the real one
+     .sk-gt  a static word (a column heading) as a grey strip of the same width
+     .sk-c   a data bar inside a table cell
+   Loaded after onsite.css in pages/admin.html. Uses the `shimmer` keyframes of motion.css.
+   ===================================================================== */
+
+.sk-adm {
+    display: contents;
+}
+
+.sk-g,
+.sk-gt {
+    color: transparent !important;
+    background: linear-gradient(100deg, var(--dove) 30%, #2f2f37 50%, var(--dove) 70%) !important;
+    background-size: 200% 100% !important;
+    animation: shimmer 1.4s linear infinite;
+}
+
+.sk-g {
+    border-color: transparent !important;
+    box-shadow: none !important;
+    pointer-events: none;
+    user-select: none;
+    cursor: default;
+}
+
+.sk-g > *,
+.sk-g svg {
+    visibility: hidden;
+}
+
+.sk-gt {
+    display: inline-block;
+    vertical-align: middle;
+    height: 10px;
+    line-height: 0;
+    overflow: hidden;
+    border-radius: 5px;
+    user-select: none;
+}
+
+.sk-c {
+    display: inline-block;
+    vertical-align: middle;
+    height: 12px;
+    max-width: 100%;
+    border-radius: 6px;
+}
+
+.sk-two {
+    display: grid;
+    gap: 6px;
+}
+
+.sk-two .sk-c {
+    display: block;
+}
+
+.sk-sel {
+    display: block;
+    flex: none;
+    max-width: 100%;
+    height: 38px;
+    border-radius: 8px;
+}
+
+.sk-tw,
+.sk-tw * {
+    pointer-events: none;
+    user-select: none;
+}
+
+.sk-btns {
+    display: flex;
+    gap: 4px;
+}
+
+/* the page's heading rows keep their own height: grey text strips come from .sk-ln (overview-motion.css) */
+
+/* ---- Studio sessions ---- */
+#admin .sk-ss {
+    pointer-events: none;
+}
+
+#admin .sk-ss .ss-lamp {
+    background: linear-gradient(100deg, var(--dove) 30%, #2f2f37 50%, var(--dove) 70%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+    box-shadow: none;
+}
+
+#admin .sk-ss .ss-status,
+#admin .sk-ss .ss-sub {
+    color: transparent;
+}
+
+/* ---- Calendar ---- */
+.sk-calb {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    border-radius: 7px;
+    opacity: .8;
+}
+
+/* ---- Studio management ---- */
+#admin .sk-sx {
+    pointer-events: none;
+}
+
+#admin .sk-sx > .ph.sk-b {
+    height: 104px;
+    border-radius: 8px;
+}
+
+/* ---- Equipment ---- */
+#aeq .eqthumb.sk-b {
+    width: 52px;
+    height: 52px;
+    border: 0;
+    border-radius: 8px;
+    flex: none;
+}
+
+/* ---- charts (Overview and Reports): grid lines and a soft wave ---- */
+.sk-plot {
+    cursor: default;
+    pointer-events: none;
+}
+
+.sk-wave {
+    fill: var(--dove);
+    opacity: .9;
+}
+
+/* ---- Reports ---- */
+.sk-ring {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 6px 0 4px;
+}
+
+.sk-donut {
+    flex: none;
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+}
+
+.sk-legend {
+    display: grid;
+    gap: 14px;
+    flex: 1;
+    min-width: 0;
+}
+
+.sk-legend .sk-c {
+    display: block;
+}
+
+.card.kpi.sk,
+.sk-rphead {
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sk-g,
+    .sk-gt,
+    #admin .sk-ss .ss-lamp {
+        animation: none;
+    }
+}
