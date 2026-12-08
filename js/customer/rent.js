@@ -84,6 +84,10 @@ const billedHours = () => Math.max(8, Math.ceil(outsideHours() || 8));
 const MAX_OUTSIDE_HOURS = 48;
 const MAX_OUTSIDE_DAYS = MAX_OUTSIDE_HOURS / 24;
 
+/* The price covers 8 hours, so the return time list starts 8 hours after the pick-up time. The customer can still bring the gear
+   back earlier in person: the price does not change. */
+const MIN_OUTSIDE_HOURS = 8;
+
 /* 'YYYY-MM-DD' + n days (pure calendar maths, no time zone involved) */
 const addDays = (dateISO, n) => {
     const d = new Date(dateISO + 'T00:00:00Z');
@@ -177,7 +181,7 @@ function renderDuration() {
         : h === null ? 'The return must be after the pick-up.'
         : h > MAX_OUTSIDE_HOURS ? `Rental length: ${h} hours. Outside rentals can be kept for 2 days (${MAX_OUTSIDE_HOURS} hours) at most. Choose an earlier return.`
         : h < 8 ? `Rental length: ${h} hour${h === 1 ? '' : 's'}. The price covers up to 8 hours, so returning early does not lower it.`
-            : h === 8 ? 'Rental length: 8 hours (the full base duration, included in the price).'
+            : h === 8 ? 'Rental length: 8 hours (the full base duration, included in the price). You can still return it earlier, the price stays the same.'
                 : `Rental length: ${h} hours. ${Math.ceil(h) - 8} extra hour${Math.ceil(h) - 8 === 1 ? '' : 's'} added to the price.`;
     el.textContent = msg;
     // checkout window: the same fields as before, locked (the times are chosen in the Rental summary)
@@ -789,6 +793,13 @@ function limitOutsidePickers() {
     const pickupMs = pd.value && $('#pt').value ? new Date(manilaTS(pd.value, +$('#pt').value)).getTime() : null;
     const overLimit = (date, hour) => pickupMs !== null && !!date
         && new Date(manilaTS(date, hour)).getTime() - pickupMs > MAX_OUTSIDE_HOURS * 3600e3;
+    // return times under 8 hours after the pick-up are not offered
+    const tooShort = (date, hour) => pickupMs !== null && !!date
+        && new Date(manilaTS(date, hour)).getTime() - pickupMs < MIN_OUTSIDE_HOURS * 3600e3;
+    const hasReturn = date => [...Array(13).keys()].map(i => 10 + i).some(h => !tooShort(date, h) && !overLimit(date, h) && !isPastSlot(date, h - 10));
+    // a late pick-up (for example 9 PM) leaves no return time on the same day: move the return date to the next day
+    for (let i = 0; i < 3 && rd.value && pickupMs !== null && !hasReturn(rd.value) && addDays(rd.value, 1) <= rd.max; i++)
+        rd.value = addDays(rd.value, 1);
     if (rd.value && $('#rt').value && overLimit(rd.value, +$('#rt').value))
         $('#rt').value = String(+$('#pt').value);   // the latest allowed return time
 
@@ -799,7 +810,7 @@ function limitOutsidePickers() {
             if (o.value === '')
                 return;   // the blank "Select time" choice stays as it is
             o.disabled = !!date && (isPastSlot(date, +o.value - 10)
-                || (timeSel === '#rt' && overLimit(date, +o.value)));
+                || (timeSel === '#rt' && (overLimit(date, +o.value) || tooShort(date, +o.value))));
         });
         const chosen = list.selectedOptions[0];
         if (chosen && chosen.value !== '' && chosen.disabled) {
