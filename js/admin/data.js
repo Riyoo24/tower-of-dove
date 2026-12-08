@@ -38,10 +38,15 @@ export let BK = [],
     REL = [],   // release time of every confirmed booking that still owes a balance: { booking_ref, release_at, hold_count, hold_note } (needs 78_no_show_release.sql)
     EVT = [],   // booking events for the History: holds and no-show releases (needs 78_no_show_release.sql)
     NSC = [],   // no-shows of the last 12 months per customer: { customer_id, no_shows, last_at } (needs 78_no_show_release.sql)
-    CHK = [];   // check-ins: { booking_ref, checked_in_at, by_name }, when the customer arrived (needs 87_booking_check_in.sql)
+    CHK = [],   // check-ins: { booking_ref, checked_in_at, by_name }, when the customer arrived (needs 87_booking_check_in.sql)
+    RREL = [],  // release time of every confirmed OUTSIDE rental that still owes a balance: { rental_ref, release_at, hold_count, hold_note } (needs 111_rental_no_show.sql)
+    REVT = [],  // rental events for the History: holds, check-ins and no-show releases (needs 111_rental_no_show.sql)
+    RCHK = [];  // rental check-ins: { rental_ref, checked_in_at, by_name }, when the customer arrived (needs 111_rental_no_show.sql)
 
 /* true once 87_booking_check_in.sql has been run (the Check in buttons only show then) */
 export let CHK_OK = false;
+/* true once 111_rental_no_show.sql has been run (the rental Check in / Hold / Release choices only show then) */
+export let RCHK_OK = false;
 export let FIRST_LOAD = false;   // true once the first full load has finished: tabs that start with a loading skeleton wait for it
 let lastSig = '', dataChanged = true;
 
@@ -82,7 +87,11 @@ async function loadAll(poll) {
         // check-in times: if 87_booking_check_in.sql has not been run yet, carry on without them (and hide the Check in buttons)
         sb.rpc('staff_check_in_times').then(r => r.error ? { data: [], error: null, missing: true } : r),
         // room photos: if 105_studio_room_details.sql has not been run yet, carry on without them
-        sb.from('studio_photo').select('photo_id,studio_id,url,sort_order').order('sort_order').order('photo_id').then(r => r.error ? { data: [], error: null } : r)
+        sb.from('studio_photo').select('photo_id,studio_id,url,sort_order').order('sort_order').order('photo_id').then(r => r.error ? { data: [], error: null } : r),
+        // no-show release of outside rentals (111_rental_no_show.sql): if it has not been run yet, carry on without it (and hide the rental Check in / Hold / Release choices)
+        sb.rpc('staff_rental_release_times').then(r => r.error ? { data: [], error: null } : r),
+        sb.from('rental_event').select('event_id,rental_order_id,at,action,note,by_name').order('at', { ascending: false }).limit(LIMIT.rentals).then(r => r.error ? { data: [], error: null } : r),
+        sb.rpc('staff_rental_check_in_times').then(r => r.error ? { data: [], error: null, missing: true } : r)
     ]);
     const bad = res.find(r => r.error);
     if (bad) {
@@ -108,6 +117,10 @@ async function loadAll(poll) {
     LFL = res[20].data || [];
     CHK = res[21].data || [];
     CHK_OK = !res[21].missing;
+    RREL = res[23].data || [];
+    REVT = res[24].data || [];
+    RCHK = res[25].data || [];
+    RCHK_OK = !res[25].missing;
     PHO = res[22].data || [];
     STU.sort((a, b) => (a.sort_order ?? a.studio_id) - (b.sort_order ?? b.studio_id) || a.studio_id - b.studio_id);   // the owner's order
     REP = REP || [];

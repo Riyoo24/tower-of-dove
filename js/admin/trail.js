@@ -5,7 +5,7 @@
    trailHtml(entries) -> HTML; entry = { at, action, amount, item, by, note }.
    ===================================================================== */
 
-import { DMG, EVT, EXT, LFL, OFR, RL, SWP } from './data.js';
+import { DMG, EVT, EXT, LFL, OFR, REVT, RL, SWP } from './data.js';
 import { staffName } from './damage.js';
 import { money, num, stampLabel } from './helpers.js';
 import { offerOptionNames } from './swapOffer.js';
@@ -88,7 +88,9 @@ export function rentalTrail(g, pay) {
         ...offerEntries(g.ref),
         ...swapEntries(g.ref),
         ...damageEntries(g.ref),
-        ...lateFeeEntries(g.ref)
+        ...lateFeeEntries(g.ref),
+        // holds, check-ins and no-show releases of an outside rental (111_rental_no_show.sql)
+        ...REVT.filter(x => x.rental_order_id === l0.rental_order_id).map(x => ({ at: x.at, action: x.action, by: x.by_name || '', note: x.note || '' }))
     ];
     return trailHtml(out);
 }

@@ -36,14 +36,16 @@ const CATALOG = [
     ['Rentals', [
         ['rental.created', 'Rental created'], ['rental.approved', 'Rental approved'], ['rental.rejected', 'Rental rejected'],
         ['rental.cancelled', 'Rental cancelled'], ['rental.issued', 'Items issued'], ['rental.item_returned', 'Item returned'],
-        ['rental.item_swapped', 'Item swapped']]],
+        ['rental.item_swapped', 'Item swapped'],
+        ['rental.checked_in', 'Rental customer arrived'], ['rental.checkin_undone', 'Rental arrival undone']]],
     ['Money overrides', [
         ['damage.recorded', 'Damage fee recorded'], ['damage.amount_changed', 'Damage fee changed'], ['damage.waived', 'Damage fee waived'],
         ['damage.collected', 'Damage fee collected'], ['damage.payment_rejected', 'Damage payment rejected'],
         ['late_fee.left_unpaid', 'Late fee left unpaid'], ['late_fee.collected', 'Late fee collected'], ['late_fee.waived', 'Late fee waived'],
         ['late_fee.payment_rejected', 'Late fee payment rejected'],
         ['fee.deferred', 'Fee deferred'], ['fee.block_lifted', 'Booking block lifted'], ['fee.override_revoked', 'Override cancelled'],
-        ['noshow.released', 'No-show released'], ['noshow.held', 'No-show held']]],
+        ['noshow.released', 'No-show released'], ['noshow.held', 'No-show held'],
+        ['noshow.rental_released', 'Rental no-show released'], ['noshow.rental_held', 'Rental no-show held']]],
     ['Customers', [
         ['flag.note', 'Flag note added'], ['flag.dismissed', 'Flag dismissed'], ['flag.restored', 'Flag counted again']]],
     ['Settings', [

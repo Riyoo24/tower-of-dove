@@ -40,6 +40,8 @@ const faq = () => [
         `<p>Your slot is held for ${GRACE} minutes after your start time. After that, the booking is cancelled and the slot is released. Logged-in customers can press <b>I&rsquo;m running late</b> in My bookings once to get 15 more minutes. Your session still ends at its booked time.</p>`],
     ['Can I extend my session?',
         '<p>Yes, if you are logged in and the hours after your session are free. Open <b>My bookings</b>, choose <b>Actions</b>, then <b>Extend</b>. You pay 50% (or all) of the extra time by GCash and the rest at the studio.</p>'],
+    ['What if I am late to pick up rented gear?',
+        `<p>An outside rental with a balance to pay at pick-up is held for ${GRACE} minutes after your pick-up time. After that, the rental is cancelled, the gear is released for other customers and the down payment is non-refundable. Logged-in customers can press <b>I&rsquo;m running late</b> in My rental once to get 15 more minutes. Your return time does not change.</p>`],
     ['How does gear rental work?',
         '<p><b>Studio add-on:</b> choose gear in the booking form under <b>Browse equipment</b>, or on the Rent tab, and it is ready in your room, priced per session. <b>Outside rental:</b> for registered customers with a valid ID. The price covers up to 8 hours, and each extra hour costs one eighth of the price. Damage to rented gear is charged to the renter.</p>'],
     ['Where are you?',
@@ -72,6 +74,3 @@ export async function initInfo() {
     if (GRACE !== was || JSON.stringify(RULES) !== rules)
         renderInfo();
 }
-
-
-

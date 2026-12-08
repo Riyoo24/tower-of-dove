@@ -374,6 +374,9 @@ Fixes from the QA audit. **(B-01)** Guest lookups by reference code now **requir
 #### `105_studio_room_details.sql`
 Room details are editable in Admin > Studio Management. `studio` gains `capacity`, `room_size_sqm`, `location`, `about` and `sort_order` (backfilled from `studio_id`; `room_specs` from file 95 stays as the "Included gear" list). New table `studio_photo` (the room gallery; the lowest `sort_order` is the main photo, and a trigger keeps `studio.image` equal to it). RLS: anyone reads photos of Available and Maintenance studios, staff read all, only the Owner writes. Photos reuse the `studio-images` bucket. Adding or removing a photo is audited when file 98 is present. No new jobs or buckets. Run after 98.
 
+#### `111_rental_no_show.sql`
+**No-show release for outside rentals.** Same rules as the studio-booking version (78, 79, 81, 82, 87). An Approved **outside** rental with a balance due is held for the same grace period (`no_show_grace_minutes`) after its pick-up time. If the balance is not paid and the gear not issued, it is **cancelled automatically** (`cancelled_reason` "No-show: ...", a new `rental_order` column), its Pending payment is Rejected, an open "choose a replacement" offer is closed and the equipment is free for other customers. Payments already made are not refunded; the return time and price do not change. Add-on rentals and fully paid rentals are never touched, and the release only moves an Approved rental to Cancelled (never an Active, Returned or Completed one). Staff can **Check in** (stops the countdown; only the owner can undo it, with a note), **Hold 15 more min** (staff once, owner up to 3 times, note required) or **Release now**; customers get one "I'm running late" (+15 minutes, from 2 hours before pick-up). New table `rental_event` (the rental's History), new columns on `rental_order`, a guard so customers cannot edit the hold or check-in columns, and a rental no-show counts in the **same** 12-month counter and flag as a booking no-show (`staff_no_show_counts()`, `staff_no_show_list()` with a new `kind` column, `staff_review_incident()` with the kind `rentalnoshow`). Audit trail and customer record lines are added. Runs from `start_due_sessions()` (the file 86 body plus the rental release) inside a `begin / exception` block: no new cron job. Redeploy `send-receipt` (kind `noshow` now also sends the rental reminder 2 hours before pick-up and the forfeit email, once each; the `pg_cron` job of file 79 is unchanged). *After 110 (needs 78, 79, 82, 87, 98, 106).*
+
 ### Other files
 
 #### `all_in_one.sql`
@@ -386,7 +389,7 @@ The database QA suite. See [Testing](#testing).
 
 - Files 83 to 93 build on each other. Run them in order.
 - If you re-run an older file that redefines extension functions (for example 55), run 70 again afterwards.
-- Redeploy `send-receipt` after 35, 66, 67, 68, 75, 76 and 79 (the `functions/send-receipt/index.ts` in this repo already includes all of them).
+- Redeploy `send-receipt` after 35, 66, 67, 68, 75, 76, 79 and 111 (the `functions/send-receipt/index.ts` in this repo already includes all of them).
 
 ---
 

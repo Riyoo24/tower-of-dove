@@ -25,7 +25,7 @@ import { balanceOf } from './bookings.js';
 import { needsCheckIn } from './checkInInfo.js';
 import { money, tOf, who } from './helpers.js';
 import { openLateFees } from './overview.js';
-import { groups, issueLabel, rentalBalance, setRentalFilter } from './rentals.js';
+import { groups, issueLabel, rentalBalance, setRentalFilter, waitingArrival } from './rentals.js';
 import { replacementPending } from './swapOffer.js';
 import { esc, manilaDay, manilaParts } from '../shared/utils.js';
 
@@ -125,7 +125,7 @@ function collect(now) {
         timed.push({
             type: 'arrive', key: `r:${g.ref}`, ts: at, tone: at <= now ? 'warn' : 'info', title: g.customer || g.ref,
             sub: `${g.ref}, ${g.type === 'Outside' ? 'outside rental' : 'add-on'} to issue${bal > EPS ? `, balance ${money(bal)}` : ''}`,
-            chip: when(at, now), cta: issueLabel(g), act: 'rn-issue', id: g.ref
+            chip: when(at, now), cta: waitingArrival(g) ? 'Mark arrived' : issueLabel(g), act: waitingArrival(g) ? 'rn-checkin' : 'rn-issue', id: g.ref
         });
     });
     timed.sort((a, b) => a.ts - b.ts);

@@ -18,6 +18,7 @@ import { equipmentImage } from '../shared/cards.js';
 import { bindToolbar, matchesSearch, suggestFor, suggestionsHtml, toolbarHtml } from '../shared/eqFilter.js';
 import { EQUIPMENT, STUDIOS, dataReady, gcashQrUrl } from '../shared/catalog.js';
 import { gcashProofHtml, initGcashProof, uploadGcashProof } from '../shared/gcashProof.js';
+import { rentalNoShowTerms } from './noShow.js';
 import { isMember } from '../shared/session.js';
 import { guestBookings } from '../shared/guestStore.js';
 import { HOLD_TOKEN, holdEquipment, releaseHold } from '../shared/holds.js';
@@ -135,7 +136,7 @@ function renderPayTexts() {
             $(`#${q}-kind`).textContent = kind;
         $(`#${g}-l`).firstChild.textContent = `GCash reference number (${kind}) `;
     });
-    $('#or-agreetxt').innerHTML = `I understand and agree that: the <b>${full ? 'full payment' : '50% down payment'} is non-refundable</b> if I cancel this rental; the price covers <b>up to 8 hours</b> and returning earlier does not lower it; renting for <b>more than 8 hours</b> adds one-eighth of the item's price for every extra hour; and returning the equipment <b>late</b> (after the full 8-hour window) adds the same one-eighth charge for every hour it is late, which I pay at the studio when I return it.`;
+    $('#or-agreetxt').innerHTML = `I understand and agree that: the <b>${full ? 'full payment' : '50% down payment'} is non-refundable</b> if I cancel this rental; the price covers <b>up to 8 hours</b> and returning earlier does not lower it; renting for <b>more than 8 hours</b> adds one-eighth of the item's price for every extra hour; and returning the equipment <b>late</b> (after the full 8-hour window) adds the same one-eighth charge for every hour it is late, which I pay at the studio when I return it.${full ? '' : rentalNoShowTerms()}`;
 }
 
 function renderSummary() {

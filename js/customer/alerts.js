@@ -10,7 +10,7 @@
 
 import { BOOKINGS } from '../shared/availability.js';
 import { state } from './state.js';
-import { RELEASE, clock as relClock, GRACE } from './noShow.js';
+import { RELEASE, RENTAL_RELEASE, clock as relClock, GRACE } from './noShow.js';
 import { getUser, isMember } from '../shared/session.js';
 import { esc, everyVisible, peso, reducedMotion } from '../shared/utils.js';
 
@@ -107,6 +107,8 @@ function describe(key, was, now) {
             return { title: `Rental ${id} is now in use`, sub: 'The equipment has been handed over.', tab: 'my-rentals', good: true };
         if (now.s === 'Rejected')
             return { title: `Rental ${id} was rejected`, sub: why, tab: 'my-rentals' };
+        if (now.s === 'Cancelled' && RENTAL_RELEASE[id] && RENTAL_RELEASE[id].noShow)
+            return { title: `Rental ${id} was released (no-show)`, sub: `You had not arrived and paid the balance within ${GRACE} minutes of your pick-up time, so the equipment was released. Your payment is non-refundable. You can rent again from the Rent tab.`, tab: 'my-rentals', ms: 0 };
     } else if (kind === 'a' && was.s !== now.s) {
         if (now.s === 'Approved')
             return { title: `Add-on equipment for ${now.ref} approved`, sub: 'Your payment was verified. It will be ready when your session starts.', tab: 'my-rentals', good: true };
