@@ -334,16 +334,17 @@ function renderCalendar() {
     }
     calKey = key;
     const firstWeekday = new Date(y, m, 1).getDay(), daysInMonth = new Date(y, m + 1, 0).getDate();
+    const todayDs = manilaDay(0);
     let html = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<small class="mut">${d}</small>`).join('')
         + '<span></span>'.repeat(firstWeekday);
     for (let d = 1; d <= daysInMonth; d++) {
         const ds = `${y}-${pad(m + 1)}-${pad(d)}`;
         const n = takenSlots(state.selStudio, ds).size;
-        const cls = [dayIsFull(state.selStudio, ds) ? 'full' : n ? 'part' : '', ds === state.selDate ? 'sel' : ''].join(' ').trim();
+        const cls = [dayIsFull(state.selStudio, ds) ? 'full' : n ? 'part' : '', ds === state.selDate ? 'sel' : '', ds === todayDs ? 'today' : ''].join(' ').trim();
         const isSel = ds === state.selDate;
         const draw = isSel && lastDay !== null && lastDay !== state.selDate ? ' draw' : '';
         const border = isSel ? CAL_BORDER : '';
-        html += `<button type="button" class="cd ${cls}${draw}" data-d="${ds}" aria-pressed="${isSel}" aria-label="${esc(longDate(ds))}${n ? ', ' + n + ' hours taken' : ''}" ${ds < first || ds > last || closed ? 'disabled' : ''}>${border}${d}<i>${n ? n + 'h' : ''}</i></button>`;
+        html += `<button type="button" class="cd ${cls}${draw}" data-d="${ds}" aria-pressed="${isSel}"${ds === todayDs ? ' aria-current="date"' : ''} aria-label="${esc(longDate(ds))}${n ? ', ' + n + ' hours taken' : ''}" ${ds < first || ds > last || closed ? 'disabled' : ''}>${border}${d}<i>${n ? n + 'h' : ''}</i></button>`;
     }
     $('#cal').innerHTML = html;
     lastDay = state.selDate;
@@ -425,10 +426,14 @@ export function initBookTab() {
         if ((el = t.closest('[data-room]'))) {
             const i = +el.dataset.room;
             if (i === state.selStudio) return;
+            const wasOpen = $('#p-time').classList.contains('open');
             state.selStudio = i;
             selHour = null;
             closeDay(false);
-            return refreshBook();
+            await refreshBook();
+            // was on the time picker: bring the calendar back into view
+            if (wasOpen) requestAnimationFrame(() => glideTo('.s-day', 0));
+            return;
         }
         if ((el = t.closest('[data-photo]'))) return setPhoto(+el.dataset.photo);
         if (t.closest('#prev')) return setPhoto(photoIdx - 1);

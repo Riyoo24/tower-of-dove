@@ -2053,3 +2053,134 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
     font-size: 13px;
     color: var(--mut);
 }
+
+/* ===== Book a studio: calendar on phones (max-width 560px) =====
+   Roomier tap targets, past days recede, today is marked, weekend headers tinted, legend on one tidy row. */
+@media (max-width: 560px) {
+    .bk-panel .cal-head {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) 40px;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .bk-panel .cal-head h3 {
+        font-size: 17px;
+        letter-spacing: .01em;
+    }
+
+    .bk-panel .cal-nav {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        font-size: 20px;
+    }
+
+    .bk-panel .cal-nav:disabled {
+        opacity: .3;
+    }
+
+    /* weekday row */
+    .bk-panel .cal {
+        gap: 5px;
+    }
+
+    .bk-panel .cal>small {
+        padding: 0 0 6px;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        opacity: .85;
+    }
+
+    .bk-panel .cal>small:nth-child(7n+1),
+    .bk-panel .cal>small:nth-child(7n) {
+        color: var(--accent);
+    }
+
+    /* day cells: a little taller than wide so the hours text fits and the target stays near 44px */
+    .bk-panel .cd {
+        aspect-ratio: auto;
+        min-height: 46px;
+        gap: 0;
+        font-size: 15px;
+        border-radius: 12px;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+    }
+
+    .bk-panel .cd i {
+        min-height: 12px;
+        font-size: 10px;
+        font-weight: 600;
+    }
+
+    /* days that cannot be booked fall back so the open days stand out */
+    .bk-panel .cd:disabled {
+        background: transparent;
+        border-color: transparent;
+        color: var(--mut);
+        font-weight: 500;
+        opacity: .3;
+    }
+
+    /* selected day: soft red wash under the glowing outline */
+    .bk-panel .cd.sel:not(.part):not(.full) {
+        background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    }
+
+    /* key: one row, swatches match the cells */
+    .bk-panel .cal-legend {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 6px 10px;
+        margin: 14px 0 0;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+    }
+
+    .bk-panel .cal-legend li {
+        gap: 6px;
+        white-space: nowrap;
+    }
+
+    .bk-panel .cal-legend i {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+    }
+
+    .bk-panel .cal-legend .lg-sel {
+        border-color: var(--accent);
+        background: transparent;
+    }
+
+    .bk-panel .cal-legend .lg-part {
+        background: var(--occ-bg);
+        border-color: var(--occ-fg);
+    }
+
+    .bk-panel .cal-legend .lg-full {
+        background: var(--bad-bg);
+        border-color: var(--bad);
+    }
+}
+
+@media (max-width: 380px) {
+    .bk-panel .cd {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .bk-panel .cal {
+        gap: 4px;
+    }
+
+    .bk-panel .cal-legend {
+        font-size: 11.5px;
+    }
+}
