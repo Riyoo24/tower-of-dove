@@ -62,11 +62,12 @@ const cashPaidLines = (pay: any): Line[] => {
     ? [['Amount paid', peso(paid)], ['Paid by', 'Cash'], ['Cash received', peso(t)], ['Change', peso(Math.max(0, Math.round((t - paid) * 100) / 100))]]
     : [];
 };
-/* ---- the ONE receipt template (guests and members), matching Rental_Receipt_Prototype_v7.html ----
-   The email is the prototype's "Email" view: a light header strip with the subject, a black body
-   and the dark receipt card (logo + studio + document kind, tick + title + balance chip, dashed
-   reference box, the pick-up/return grid, detail rows, amber note). Tables + inline styles only,
-   so it survives email clients; SITE_URL points at the live site for the logo image. */
+/* ---- the ONE receipt template (guests and members) ----
+   The email is the dark receipt card on a black body: logo + studio + document kind, tick + title + status chip,
+   dashed reference box, the start / end (pick-up / return) grid, detail rows and the amber note. There is NO fake
+   "subject / from / to" strip any more: the mail app already shows the subject and sender, so repeating it inside
+   the message only looked like a second, misaligned header. Tables + inline styles only (plus a tiny <style> block
+   for the phone layout), so it survives Gmail / Outlook / Apple Mail; SITE_URL points at the live site for the logo. */
 const SITE = Deno.env.get('SITE_URL') ?? 'https://tower-of-dove.vercel.app';
 
 const isRentalDoc = (r: Receipt) => /rental/i.test(r.label);
@@ -75,7 +76,9 @@ const docWord = (r: Receipt) => (isRentalDoc(r) ? 'rental' : 'booking');
 /* "3 hrs" between two timestamps (the middle cell of the when grid); '→' when it cannot be worked out */
 const spanHrs = (a: string, b: string) => {
   const h = (new Date(b).getTime() - new Date(a).getTime()) / 36e5;
-  return Number.isFinite(h) && h > 0 ? `${Math.round(h * 10) / 10} hrs` : '→';
+  if (!(Number.isFinite(h) && h > 0)) return '→';
+  const n = Math.round(h * 10) / 10;
+  return `${n} ${n === 1 ? 'hr' : 'hrs'}`;
 };
 const mkWhen = (aLabel: string, aTs: string, bLabel: string, bTs: string): When => ({
   a: [aLabel, shortDay(aTs), clock(aTs)],
@@ -125,57 +128,83 @@ function render(r: Receipt, to: string) {
   const tickGlyph = mark === 'warn' ? '!' : mark === 'none' ? '' : '✓';
   const chip = chipOf(r);
   const chipColor = chip?.due ? '#f0a63a' : '#4ed3a0';
-  const chipBg = chip?.due ? '#f0a63a14' : '#4ed3a01f';
+  const chipBg = chip?.due ? '#3a2c14' : '#12332a';
+  const chipBorder = chip?.due ? '#6b4a16' : '#1d5a47';
   const shotText = (r.shot || '').replace(/official receipt/i, 'booking summary');   // the email is a summary, not a BIR official receipt
   const lead = `${rental ? 'Rental' : 'Booking'} reference only:`;
   const fine = `(Note: This summary is for ${docWord(r)} verification only and is not a BIR-registered Official Receipt or Invoice.)`;
   const logo = `${SITE}/assets/img/logo.png`;
+  const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace";
+  const preheader = `${r.title} - ${r.ref}`;
 
-  /* detail rows */
-  const rows = r.lines.map(([k, v]) => {
+  /* detail rows (no line under the last row) */
+  const last = r.lines.length - 1;
+  const rows = r.lines.map(([k, v], i) => {
     const tot = /^(equipment )?total$/i.test(k);
-    return `<tr><td style="padding:6px 0;border-bottom:1px solid #2a2a30;color:#9a9aa5;font-size:13.5px;vertical-align:top;width:42%">${esc(k)}</td><td style="padding:6px 0;border-bottom:1px solid #2a2a30;color:#f2f2f4;font-size:${tot ? 16 : 13.5}px;font-weight:${tot ? 700 : 600};text-align:right;vertical-align:top">${esc(v)}</td></tr>`;
+    const line = i === last ? 'none' : '1px solid #2a2a30';
+    return `<tr><td valign="top" style="width:42%;padding:9px 12px 9px 0;border-bottom:${line};color:#9a9aa5;font-size:13.5px;line-height:1.4">${esc(k)}</td><td valign="top" align="right" style="padding:9px 0;border-bottom:${line};color:#f2f2f4;font-size:${tot ? 16 : 13.5}px;line-height:1.4;font-weight:${tot ? 700 : 600};text-align:right;word-break:break-word">${esc(v)}</td></tr>`;
   }).join('');
 
-  /* pick-up / return grid (prototype .when): two field cells with a duration between them */
-  const whenCell = (c: WhenCell) => `<td width="50%" style="padding:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f0f12;border:1px solid #2a2a30;border-radius:10px"><tr><td style="padding:7px 10px;font-size:13px;line-height:1.4;color:#f2f2f4"><div style="font-size:11.5px;color:#9a9aa5">${esc(c[0])}</div><div style="font-size:14px;font-weight:700">${esc(c[1])}</div>${c[2] ? `<div>${esc(c[2])}</div>` : ''}</td></tr></table></td>`;
+  /* start / end (pick-up / return) grid: two field boxes with the duration between them; stacks on phones */
+  const whenCell = (c: WhenCell) => `<td class="tod-col" width="43%" valign="top" style="padding:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0f0f12" style="background:#0f0f12;border:1px solid #2a2a30;border-radius:10px"><tr><td style="padding:10px 12px;font-family:${FONT};color:#f2f2f4"><div style="font-size:11px;line-height:1.3;letter-spacing:.06em;text-transform:uppercase;color:#9a9aa5;margin-bottom:4px">${esc(c[0])}</div><div style="font-size:14px;line-height:1.35;font-weight:700;color:#f2f2f4">${esc(c[1])}</div>${c[2] ? `<div style="font-size:13px;line-height:1.35;color:#d6d6dc;margin-top:1px">${esc(c[2])}</div>` : ''}</td></tr></table></td>`;
   const when = r.when
-    ? `<tr><td style="padding:0 20px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${whenCell(r.when.a)}<td width="44" align="center" valign="middle" style="padding:0 6px;font-size:12px;color:#9a9aa5">${esc(r.when.len)}</td>${whenCell(r.when.b)}</tr></table></td></tr>`
+    ? `<tr><td style="padding:0 20px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${whenCell(r.when.a)}<td class="tod-mid" width="14%" align="center" valign="middle" style="padding:0 4px;font-family:${FONT};font-size:12px;line-height:1.3;color:#9a9aa5;white-space:nowrap">${esc(r.when.len)}</td>${whenCell(r.when.b)}</tr></table></td></tr>`
     : '';
 
-  const html = `<!doctype html><html><body style="margin:0;background:#000000">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#000000;padding:22px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px">
-<tr><td style="background:#e9e9ee;color:#222;border-radius:10px 10px 0 0;padding:12px 18px;font-size:13px;line-height:1.4">
-<b style="display:block;font-size:16px;margin-bottom:2px">${esc(r.subject)}</b>
-From ${esc(STUDIO)}, to ${esc(to)}
-</td></tr>
-<tr><td align="center" style="padding:0 0 14px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#141417;border:1px solid #2a2a30;border-radius:14px">
-<tr><td style="padding:16px 20px 12px;border-bottom:1px solid #2a2a30;text-align:center"><table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-block"><tr>
-<td width="40"><img src="${logo}" width="40" height="40" alt="${esc(STUDIO)}" style="display:block;border-radius:50%"></td>
-<td style="padding-left:10px"><div style="font-size:14px;font-weight:700;color:#f2f2f4">${esc(STUDIO)}</div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#f2f2f4;margin-top:2px">${esc(docLabel)}</div></td>
+  // the circle sits in its own fixed-size table so it stays round when the title / chip next to it is taller
+  const tick = mark !== 'none'
+    ? `<td width="42" valign="top" style="width:42px;padding-top:1px"><table role="presentation" width="30" cellpadding="0" cellspacing="0" style="width:30px"><tr><td width="26" height="26" align="center" valign="middle" style="width:26px;height:26px;border:2px solid ${tickColor};border-radius:50%;color:${tickColor};font-family:${FONT};font-size:15px;font-weight:700;line-height:26px;text-align:center">${tickGlyph}</td></tr></table></td>`
+    : '';
+  const chipHtml = chip
+    ? `<div style="margin-top:8px"><span style="display:inline-block;padding:3px 11px;border-radius:99px;font-size:12px;line-height:1.5;font-weight:600;background:${chipBg};border:1px solid ${chipBorder};color:${chipColor}">${esc(chip.text)}</span></div>`
+    : '';
+  const shotHtml = r.shot ? `${esc('Keep this email as your confirmation copy. ')}${esc(shotText)} ` : '';
+
+  const html = `<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>${esc(r.subject)}</title>
+<style>
+  body{margin:0;padding:0;background:#000000}
+  table{border-collapse:separate}
+  img{border:0;outline:none;text-decoration:none}
+  @media only screen and (max-width:480px){
+    .tod-outer{padding:14px 8px !important}
+    .tod-col{display:block !important;width:100% !important}
+    .tod-mid{display:block !important;width:100% !important;padding:7px 0 !important}
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#000000;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#000000">${esc(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#000000" style="background:#000000"><tr><td class="tod-outer" align="center" style="padding:28px 12px;font-family:${FONT}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#141417" style="max-width:480px;background:#141417;border:1px solid #2a2a30;border-radius:16px">
+<tr><td align="center" style="padding:18px 20px 14px;border-bottom:1px solid #2a2a30"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td width="44" valign="middle"><img src="${logo}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border-radius:50%"></td>
+<td valign="middle" style="padding-left:12px;font-family:${FONT}"><div style="font-size:15px;line-height:1.3;font-weight:700;color:#f2f2f4">${esc(STUDIO)}</div><div style="font-size:11px;line-height:1.3;letter-spacing:.1em;text-transform:uppercase;color:#9a9aa5;margin-top:3px">${esc(docLabel)}</div></td>
 </tr></table></td></tr>
-<tr><td style="padding:14px 20px 12px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
-${mark !== 'none' ? `<td width="30" height="30" align="center" valign="middle" style="border:2px solid ${tickColor};border-radius:50%;color:${tickColor};font-size:15px;font-weight:700;line-height:30px">${tickGlyph}</td>` : ''}
-<td style="padding-left:${mark === 'none' ? 0 : 10}px;font-size:18px;font-weight:700;line-height:1.2;color:#f2f2f4;vertical-align:middle">${esc(r.title)}</td>
-${chip ? `<td align="right" valign="middle" style="padding-left:10px;white-space:nowrap"><span style="display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:${chipBg};color:${chipColor}">${esc(chip.text)}</span></td>` : ''}
+<tr><td style="padding:18px 20px 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+${tick}
+<td valign="middle" style="font-family:${FONT}"><div style="font-size:19px;line-height:1.25;font-weight:700;color:#f2f2f4">${esc(r.title)}</div>${chipHtml}</td>
 </tr></table></td></tr>
-<tr><td style="padding:0 20px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f0f12;border:1px dashed #2a2a30;border-radius:10px"><tr><td style="padding:9px 12px"><div style="font-size:11.5px;color:#9a9aa5">${esc(r.label)}</div><div style="font:700 22px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#f2f2f4">${esc(r.ref)}</div></td></tr></table></td></tr>
+<tr><td style="padding:0 20px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0f0f12" style="background:#0f0f12;border:1px dashed #3a3a42;border-radius:10px"><tr><td style="padding:11px 14px;font-family:${FONT}"><div style="font-size:12px;line-height:1.3;color:#9a9aa5;margin-bottom:3px">${esc(r.label)}</div><div style="font-family:${MONO};font-size:22px;line-height:1.25;font-weight:700;letter-spacing:.04em;color:#f2f2f4;word-break:break-all">${esc(r.ref)}</div></td></tr></table></td></tr>
 ${when}
-${rows ? `<tr><td style="padding:0 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>` : ''}
-<tr><td style="padding:14px 20px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0a63a14;border:1px solid #f0a63a;border-radius:10px"><tr><td style="padding:10px 12px;font-size:12.5px;line-height:1.5;color:#f2f2f4"><b style="color:#f0a63a">${esc(lead)}</b> ${r.shot ? 'Keep this email as your confirmation copy. ' : ''}${esc(shotText)}${r.note ? ` ${esc(r.note)}` : ''} <i style="color:#9a9aa5">${esc(fine)}</i></td></tr></table>
-${CONTACT ? `<p style="margin:10px 0 0;font-size:12px;color:#9a9aa5">Questions? Contact us at ${esc(CONTACT)}.</p>` : ''}</td></tr>
+${rows ? `<tr><td style="padding:2px 20px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${FONT}">${rows}</table></td></tr>` : ''}
+<tr><td style="padding:16px 20px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#241d12" style="background:#241d12;border:1px solid #f0a63a;border-radius:10px"><tr><td style="padding:12px 14px;font-family:${FONT};font-size:13px;line-height:1.55;color:#e8e8ec"><b style="color:#f0a63a">${esc(lead)}</b> ${shotHtml}${esc(r.note)}<div style="margin-top:8px;font-size:11.5px;line-height:1.5;font-style:italic;color:#9a9aa5">${esc(fine)}</div></td></tr></table>
+${CONTACT ? `<p style="margin:12px 0 0;font-size:12px;line-height:1.5;color:#9a9aa5">Questions? Contact us at ${esc(CONTACT)}.</p>` : ''}</td></tr>
 </table>
-<p style="max-width:440px;margin:14px auto 0;font-size:11.5px;line-height:1.5;color:#9a9aa5;text-align:center">You received this email because a booking or rental was made with this address at ${esc(STUDIO)}.</p>
-</td></tr>
-</table>
-</td></tr></table></body></html>`;
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px"><tr><td align="center" style="padding:16px 8px 0;font-family:${FONT};font-size:11.5px;line-height:1.55;color:#8a8a95">You received this email at ${esc(to)} because a booking or rental was made with this address at ${esc(STUDIO)}.</td></tr></table>
+</td></tr></table>
+</body></html>`;
 
   const whenText = (c: WhenCell) => `${c[0]}: ${[c[1], c[2]].filter(Boolean).join(', ')}`;
   const text = [
     STUDIO, '', `${docLabel}: ${r.title}`, `${r.label}: ${r.ref}`, '',
-    ...(r.when ? [whenText(r.when.a), whenText(r.when.b), r.when.len, ''] : []),
+    ...(r.when ? [whenText(r.when.a), whenText(r.when.b), `Duration: ${r.when.len}`, ''] : []),
     ...r.lines.map(([k, v]) => `${k}: ${v}`), '',
     ...(r.shot ? [`Keep this email as your confirmation copy. ${shotText}`] : []),
     r.note, fine,
