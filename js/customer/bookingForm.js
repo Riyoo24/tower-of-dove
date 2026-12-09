@@ -9,7 +9,7 @@ import { PAY_DOWN, dueNow, onPayOption, optName, payOptionHtml, readPayOption } 
 import { allocationMessage, clearCart, maxFor, qtyIn, remainingFor, setQty, stockOf, trimCartToStock } from './cart.js';
 import { state } from './state.js';
 import { sb } from '../config/supabaseClient.js';
-import { refreshBook } from './book.js';
+import { moveSelection, refreshBook } from './book.js';
 import { blockMessage, isBlocked } from './damageBlock.js';
 import { loadMyBookings, loadMyRentals, profileReady } from './data.js';
 import { openRegisterModal } from './registerModal.js';
@@ -35,7 +35,7 @@ import { rememberGuestBooking, savePendingBooking } from '../shared/guestStore.j
 import { isMember } from '../shared/session.js';
 import { receiptSending, sendReceipt, showReceiptResult } from '../shared/receipt.js';
 import { btnBusy, btnReset, btnSuccess } from '../shared/btnState.js';
-import { applyChecks, check, liveCheck } from '../shared/fieldCheck.js';
+import { applyChecks, check, clearFieldError, liveCheck, setFieldError } from '../shared/fieldCheck.js';
 import {
     $,
     SLOTS,
@@ -213,6 +213,8 @@ function drawSlots() {
         const cls = [closing ? 'closing' : '', isStart ? 'sel' : '', isEnd ? 'end' : '', mid ? 'mid' : '', picking && ok && i > t ? 'endok' : '', !ok && past ? 'past' : '', !ok && isHeld ? 'held' : ''].filter(Boolean).join(' ');
         return `<button type="button" data-i="${i}" class="${cls}" ${ok ? '' : 'disabled'}${tipAttr}>${label}${closing ? '<span class="cl">Closing time \u00b7 end only</span>' : ''}${!none && !picking && i >= t && i < endIdx && i < SLOTS.length ? '<span class="ln" aria-hidden="true"></span>' : ''}</button>`;
     }).join('');
+    if (complete)
+        clearFieldError('#bk-slots');   // the missing time is now chosen: its warning goes away
     if ($('#bk-pick'))
         $('#bk-pick').innerHTML = `<span class="pk-steps" aria-hidden="true"><span class="pk-s${picking || complete ? ' done' : ' on'}"><b>${picking || complete ? '&#10003;' : '1'}</b>Start</span><span class="pk-line"></span><span class="pk-s${picking ? ' on' : complete ? ' done' : ''}"><b>${complete ? '&#10003;' : '2'}</b>End</span></span>`
             + `<span class="pk-txt">${picking
@@ -481,10 +483,18 @@ export async function openBook(startIndex, prefill = null) {
     // never start in the past: on today's date the default is the next upcoming free hour (e.g. 11:31 AM -> 12:00 PM)
     if (t == null || t < 0 || isPastSlot(d, t))
         t = SLOTS.findIndex((_, i) => !taken.has(i) && !isPastSlot(d, i));
-    if (t < 0)
+    if (t < 0) {
+        if (heldSlots(si, d).size && SLOTS.some((_, i) => heldSlots(si, d).has(i) && !isPastSlot(d, i)))
+            return toast('The remaining times that day are being held by other customers right now. They may open up again in a few minutes.');
         return toast(d === manilaDay(0) ? 'No more times are available today. Choose another date.' : 'No free times for that day.');
-    if (taken.has(t))
-        return toast('No free times for that day.');
+    }
+    if (taken.has(t)) {
+        // the time picked in the panel was taken meanwhile: say whether it is held or booked, then move to the next free hour
+        const wasHeld = heldSlots(si, d).has(t);
+        await refreshBook();
+        const n = moveSelection(t);
+        return toast(`${SLOTS[t]} ${wasHeld ? 'is being held by someone else right now. It may open up again in a few minutes' : 'was just booked by someone else'}.${n >= 0 ? ` We selected ${SLOTS[n]} instead.` : ''}`);
+    }
 
     let h = 1;   // default duration: 1 hour
     // a restored booking keeps its hours when they are all still free
@@ -857,9 +867,14 @@ export async function openBook(startIndex, prefill = null) {
         ev.preventDefault();
         // the end time must be clicked: a start time alone is not a booking
         if (state.draft && (state.draft.none || state.draft.pick === 'end')) {
-            bkError(state.draft.none ? 'Please click a start time and an end time for your booking.' : 'Please click an end time for your booking.');
+            bkError('');
+            // the warning goes right under the time grid, where the customer is looking, not in the far-off footer
             const box = $('#bk-slots');
-            if (box && box.scrollIntoView)
+            setFieldError(box, state.draft.none ? 'Choose a start time and an end time for your booking.' : 'Choose an end time for your booking.');
+            box.classList.remove('shake');
+            void box.offsetWidth;   // restart the animation on a second click
+            box.classList.add('shake');
+            if (box.scrollIntoView)
                 box.scrollIntoView({ block: 'center', behavior: 'smooth' });
             return;
         }

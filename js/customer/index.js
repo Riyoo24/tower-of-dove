@@ -5,7 +5,7 @@
    ===================================================================== */
 
 import { state } from './state.js';
-import { initBookTab, refreshBook } from './book.js';
+import { initBookTab, refreshBook, syncBusy } from './book.js';
 import { initDamageBlock, loadDamageBlock } from './damageBlock.js';
 import { openBook } from './bookingForm.js';
 import { loadMyBookings, loadMyRentals, profileReady } from './data.js';
@@ -149,6 +149,7 @@ dataReady.then(async () => {
     renderEquipment();
     renderCart();
     renderRentMode();
+    refreshBook();   // draw the day's taken hours now, not after the bookings and rentals below have loaded
     profileReady.then(() => {
         if (!state.PROFILE)
             return;
@@ -166,6 +167,7 @@ dataReady.then(async () => {
     await restorePendingBooking();
     // pick up changes staff make (an extended session, an overdue rental) without a manual reload
     everyVisible(() => {
+        syncBusy();   // hours taken by other customers
         if (state.PROFILE) {
             loadMyBookings().then(loadMyRentals).then(loadDamageBlock);   // one after the other: rentals read the bookings
         } else if (!isMember() && guestBookings().length) {

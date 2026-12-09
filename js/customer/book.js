@@ -6,7 +6,7 @@
 import { state } from './state.js';
 import { openBook } from './bookingForm.js';
 import { blockMessage, isBlocked } from './damageBlock.js';
-import { firstBookableDate, isPastSlot, lastBookableDate, loadBusy, takenSlots } from '../shared/availability.js';
+import { BUSY, firstBookableDate, heldSlots, isPastSlot, lastBookableDate, loadBusy, takenSlots } from '../shared/availability.js';
 import { openImageViewer } from '../shared/imageViewer.js';
 import { studioAvailability } from '../shared/liveAvail.js';
 import { STUDIOS, isClosed } from '../shared/catalog.js';
@@ -293,6 +293,7 @@ function glideTo(sel, gap) {
 }
 
 function openDay() {
+    syncBusy();
     $('#p-time').classList.add('open');
     $('.bk-panel').classList.add('picked');
     requestAnimationFrame(() => glideTo('#p-time', 12));
@@ -356,15 +357,19 @@ function renderHours() {
     const taken = takenSlots(state.selStudio, state.selDate);
     const isTaken = i => roomClosed || taken.has(i) || isPastSlot(state.selDate, i);
     const free = SLOTS.filter((_, i) => !isTaken(i)).length;
+    const held = roomClosed ? new Set() : heldSlots(state.selStudio, state.selDate);   // taken only because someone is filling in a booking for it
+    const heldNow = SLOTS.filter((_, i) => held.has(i) && !isPastSlot(state.selDate, i)).length;
     $('#cal-date').textContent = shortDayDate(state.selDate);
     const freeEl = $('#cal-free');
-    freeEl.textContent = roomClosed ? 'Closed' : `${free} free`;
+    freeEl.textContent = roomClosed ? 'Closed' : `${free} free${heldNow ? ` \u00b7 ${heldNow} held` : ''}`;
     freeEl.classList.toggle('none', roomClosed || free === 0);
     const st = i => ` fx fx-pre" style="--d:${i * 18}ms`;
     $('#hours').innerHTML = SLOTS.map((t, i) => !roomClosed && !taken.has(i) && isPastSlot(state.selDate, i)
-        ? `<span class="hr taken past${st(i)}" title="Time has passed">${esc(hourLabel(t))}<span class="sr">, time has passed</span></span>`
+        ? `<span class="hr taken past${st(i)}" tabindex="0" data-tip="This time has already passed." data-tip-kind="mute">${esc(hourLabel(t))}<span class="sr">, time has passed</span></span>`
+        : !roomClosed && held.has(i)
+        ? `<span class="hr taken held${st(i)}" tabindex="0" data-tip="Held: someone is booking this time right now. It may open up again in a few minutes." data-tip-kind="warn">${esc(hourLabel(t))}<span class="sr">, held by someone else right now</span></span>`
         : isTaken(i)
-        ? `<span class="hr taken${st(i)}" title="Taken">${esc(hourLabel(t))}<span class="sr">, taken</span></span>`
+        ? `<span class="hr taken${st(i)}" tabindex="0" data-tip="This time is already booked." data-tip-kind="mute">${esc(hourLabel(t))}<span class="sr">, taken</span></span>`
         : `<button type="button" class="hr free${st(i)}" data-h="${i}" aria-pressed="false">${esc(hourLabel(t))}</button>`).join('');
     requestAnimationFrame(() => $$('#hours .hr').forEach(el => el.classList.remove('fx-pre')));
 }
@@ -419,6 +424,39 @@ export async function refreshBook() {
     renderBook();
 }
 
+/* Quietly re-read the taken hours (page open for a while, or a day was just opened) and redraw only when
+   something changed, so the picker never shows an hour as free after someone else took it. */
+export async function syncBusy() {
+    const y = state.calMonth.getFullYear(), m = state.calMonth.getMonth(), si = state.selStudio;
+    const prefix = STUDIOS[si].dbId + '|' + y + '-' + pad(m + 1);
+    const sig = () => Object.keys(BUSY).filter(k => k.startsWith(prefix)).sort().map(k => k + ':' + [...BUSY[k]].sort((a, b) => a - b)).join(';');
+    const before = sig();
+    const ok = await loadBusy(si, `${y}-${pad(m + 1)}-01`, `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`);
+    if (ok === false || si !== state.selStudio || sig() === before)
+        return;
+    const lost = selHour !== null && (takenSlots(si, state.selDate).has(selHour) || isPastSlot(state.selDate, selHour)) ? selHour : null;
+    calKey = '';
+    renderBook();
+    if (lost !== null) {   // the chosen start time was just taken or held: say so and move to the next free one
+        const wasHeld = heldSlots(si, state.selDate).has(lost);
+        const n = moveSelection(lost);
+        toast(`${hourLabel(SLOTS[lost])} ${wasHeld ? 'is now being held by someone else' : 'was just booked'}.${n >= 0 ? ` We selected ${hourLabel(SLOTS[n])} instead.` : ''}`);
+    }
+}
+
+/* Move the chosen start time to the next free hour after `from` (or the first free one when none is left after it).
+   Returns the new index, or -1 when the day has no free hour (the choice is then cleared). */
+export function moveSelection(from = selHour) {
+    const si = state.selStudio, d = state.selDate, taken = takenSlots(si, d);
+    const free = i => !taken.has(i) && !isPastSlot(d, i);
+    let n = SLOTS.findIndex((_, i) => i > (from == null ? -1 : from) && free(i));
+    if (n < 0)
+        n = SLOTS.findIndex((_, i) => free(i));
+    selHour = n < 0 ? null : n;
+    updateBook(true);
+    return n;
+}
+
 export function initBookTab() {
     $('#c-book').addEventListener('click', async e => {
         const t = e.target;
@@ -445,6 +483,7 @@ export function initBookTab() {
             state.selDate = el.dataset.d;
             selHour = null;
             renderBook();
+            syncBusy();   // the hours may have changed since the month was loaded
             return openDay();
         }
         if ((el = t.closest('button.hr'))) {

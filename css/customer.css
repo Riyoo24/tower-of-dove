@@ -352,6 +352,30 @@
     gap: 6px;
 }
 
+/* the end (or start) time is missing when Submit is clicked: red frame round the grid and the step banner above it */
+.slots.invalid {
+    padding: 6px;
+    border-radius: 12px;
+    outline: 2px solid var(--bad);
+    outline-offset: 2px;
+}
+
+.bk-pick:has(+ .slots.invalid) {
+    border-color: var(--bad);
+    box-shadow: 0 0 0 1px var(--bad);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .slots.shake {
+        animation: slotsShake .35s ease-in-out;
+    }
+}
+
+@keyframes slotsShake {
+    20%, 60% { transform: translateX(-5px); }
+    40%, 80% { transform: translateX(5px); }
+}
+
 .slots button {
     padding: 7px 0;
     border: 1px solid var(--field-bd);
@@ -1693,6 +1717,102 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
 
 #fa-guest #lb-saved select {
     width: 100%;
+}
+
+/* a time someone else is filling in a booking for right now: dashed amber, like the booking form's time grid */
+.hr.taken.held {
+    background: transparent;
+    border: 1px dashed var(--warn);
+    color: var(--warn);
+    cursor: default;
+}
+
+.hr-key .k-held {
+    background: transparent;
+    border: 1px dashed var(--warn);
+}
+
+/* tooltip card on the day panel's times (held / taken / passed): same card as the booking form's time grid */
+.hr-grid .hr[data-tip] {
+    position: relative;
+    --tipc: var(--line-strong);
+}
+
+.hr-grid .hr[data-tip-kind="warn"] {
+    --tipc: var(--warn);
+}
+
+.hr-grid .hr[data-tip]::after,
+.hr-grid .hr[data-tip]::before {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .15s ease, transform .15s ease;
+    z-index: 6;
+}
+
+.hr-grid .hr[data-tip]::after {
+    content: attr(data-tip);
+    left: 50%;
+    bottom: calc(100% + 10px);
+    transform: translate(-50%, 4px);
+    width: max-content;
+    max-width: 210px;
+    padding: 7px 12px;
+    border: 1px solid var(--tipc);
+    border-radius: 9px;
+    background: #1b1b21;
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    text-decoration: none;
+    white-space: normal;
+    box-shadow: 0 8px 18px #00000090;
+}
+
+.hr-grid .hr[data-tip]::before {
+    content: "";
+    left: 50%;
+    bottom: calc(100% + 3px);
+    width: 0;
+    height: 0;
+    border: 6px solid transparent;
+    border-top-color: var(--tipc);
+    border-bottom-width: 0;
+    transform: translate(-50%, 4px);
+}
+
+/* keep the card inside the panel: right column lines up with its right edge, left column with its left edge */
+.hr-grid .hr[data-tip]:nth-child(4n)::after {
+    left: auto;
+    right: -2px;
+    transform: translate(0, 4px);
+}
+
+.hr-grid .hr[data-tip]:nth-child(4n+1)::after {
+    left: -2px;
+    transform: translate(0, 4px);
+}
+
+.hr-grid .hr[data-tip]:hover::after,
+.hr-grid .hr[data-tip]:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.hr-grid .hr[data-tip]:nth-child(4n):hover::after,
+.hr-grid .hr[data-tip]:nth-child(4n):focus-visible::after,
+.hr-grid .hr[data-tip]:nth-child(4n+1):hover::after,
+.hr-grid .hr[data-tip]:nth-child(4n+1):focus-visible::after {
+    transform: translate(0, 0);
+}
+
+.hr-grid .hr[data-tip]:hover::before,
+.hr-grid .hr[data-tip]:focus-visible::before {
+    opacity: 1;
+    transform: translate(-50%, 0);
 }
 
 /* a time that has already passed: still shown in its place so the grid keeps its shape, just greyed out */

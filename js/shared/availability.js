@@ -27,15 +27,6 @@ export async function loadBusy(studioIdx, fromDate, toDate) {
     const s = STUDIOS[studioIdx];
     if (!s)
         return;
-    for (const k of Object.keys(BUSY)) {
-        const [id, d] = k.split('|');
-        if (+id === s.dbId && d >= fromDate && d <= toDate) {
-            delete BUSY[k];
-            delete HELD[k];
-            delete BOOKED[k];
-            delete STAFF_HELD[k];
-        }
-    }
     const { data, error } = await sb.rpc('get_busy_slots', {
         p_studio_id: s.dbId,
         p_from: manilaTS(fromDate, 0),
@@ -46,6 +37,17 @@ export async function loadBusy(studioIdx, fromDate, toDate) {
         console.error(error);
         toast('Could not load availability.');
         return false;
+    }
+    // the old hours are cleared only now that the new answer is here: clearing them before the request left
+    // BUSY empty while it ran, so anything drawn in that moment showed every taken hour as free
+    for (const k of Object.keys(BUSY)) {
+        const [id, d] = k.split('|');
+        if (+id === s.dbId && d >= fromDate && d <= toDate) {
+            delete BUSY[k];
+            delete HELD[k];
+            delete BOOKED[k];
+            delete STAFF_HELD[k];
+        }
     }
     (data || []).forEach(r => {
         const end = new Date(r.end_at).getTime();
