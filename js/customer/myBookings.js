@@ -6,6 +6,7 @@
 import { state } from './state.js';
 import { SUPABASE_ANON_KEY, SUPABASE_URL, sb } from '../config/supabaseClient.js';
 import { refreshBook } from './book.js';
+import { askPolicies } from './policyModal.js';
 import { RELEASE, noShowSentence, releaseNote, runningLate, clock as releaseClock } from './noShow.js';
 import { loadMyBookings } from './data.js';
 import {
@@ -486,12 +487,6 @@ async function openExtend(b) {
         </section>
       </div>
     </div>
-    <label class="terms" id="ex-terms">
-      <input type="checkbox" id="ex-agree">
-      <span id="ex-agreetxt">${active
-            ? 'I understand and agree that the <b>cost of the extra time is added to my balance</b>, which I pay at the studio when my session ends.'
-            : 'I understand and agree that the <b>50% down payment is non-refundable</b>, and that I pay the <b>remaining balance at the studio</b>.'}</span>
-    </label>
     <div class="alert" id="ex-e" role="alert" hidden></div>
     <p class="hold">${active
             ? 'Pay after my session extends your time right away. With Full Payment, staff verify your payment first: your end time and total change only after it is verified, and until then the extra hours stay reserved for you.'
@@ -566,11 +561,6 @@ async function openExtend(b) {
         $('#ex-balrow').hidden = full;
         $('#ex-dpl').textContent = later ? 'Due now' : full ? 'Full payment due now (100%)' : 'Down payment due now (50%)';
         $('#ex-gl').firstChild.textContent = `GCash reference number (${full ? 'full payment' : 'down payment'}) `;
-        $('#ex-agreetxt').innerHTML = later
-            ? 'I understand and agree that the <b>cost of the extra time is added to my balance</b>, which I pay at the studio when my session ends.'
-            : full
-            ? 'I understand and agree that the <b>full payment is non-refundable</b>.'
-            : 'I understand and agree that the <b>50% down payment is non-refundable</b>, and that I pay the <b>remaining balance at the studio</b>.';
         document.querySelectorAll('.ex-qa').forEach(n => {
             n.textContent = peso(dp);
         });
@@ -623,11 +613,10 @@ async function openExtend(b) {
 
     const proof = initGcashProof('ex', { ref: '#ex-g' });
     const fieldRules = () => readPayOption('ex') === PAY_LATER
-        ? [['#ex-terms', () => $('#ex-agree').checked ? '' : 'Please tick the box to confirm you understand.']]
+        ? []
         : [
         ['#ex-ss', () => check.file(proof.file(), 'Attach a screenshot of your GCash payment.')],
-        ['#ex-g', () => check.gcashRef($('#ex-g').value)],
-        ['#ex-terms', () => $('#ex-agree').checked ? '' : 'Please tick the box to confirm you understand the no-refund policy.']
+        ['#ex-g', () => check.gcashRef($('#ex-g').value)]
     ];
     liveCheck(fieldRules());   // each field is checked when it is left, and again while a mistake is being fixed
     onPayOption('ex', preview);
@@ -637,12 +626,6 @@ async function openExtend(b) {
         $('#ex-go').disabled = true;
         hold();
     });
-    $('#ex-agree').onchange = e => {
-        if (e.target.checked) {
-            $('#ex-terms').classList.remove('err');
-            err('');
-        }
-    };
     preview();
     hold();
 
@@ -669,13 +652,14 @@ async function openExtend(b) {
                 return;
         }
         if (payOpt === PAY_LATER) {
-            const okLater = await askConfirm({
-                title: 'Extend and pay after your session?',
-                message: `${b.ref} will be extended by ${hrs(h)}, until ${endTime(b.start, b.hours + h)}, right away. You pay nothing now. ${peso(cost)} is added to your balance, which you pay at the studio when your session ends.`,
-                ok: 'Yes, extend now',
-                cancel: 'Not now'
+            const okLater = await askPolicies({
+                kind: 'extend',
+                later: true,
+                host: dlg,
+                lead: `${b.ref} will be extended by ${hrs(h)}, until ${endTime(b.start, b.hours + h)}, right away. You pay nothing now. ${peso(cost)} is added to your balance, which you pay at the studio when your session ends.`,
+                ok: 'I agree, extend now'
             });
-            if (!okLater)
+            if (!okLater || !dlg.open)
                 return;
             const exGo = $('#ex-go');
             btnBusy(exGo, 'Extending…');
@@ -716,13 +700,14 @@ async function openExtend(b) {
             });
             return;
         }
-        const yes = await askConfirm({
-            title: 'Send your extension request?',
-            message: `${b.ref} will be extended by ${hrs(h)}, until ${endTime(b.start, b.hours + h)}, once staff verify your GCash ${payOpt === 'full' ? 'full payment' : 'down payment'} of ${peso(dp)}.${payOpt === 'full' ? '' : ` The remaining ${peso(cost - dp)} is paid at the studio.`}`,
-            ok: 'Yes, send request',
-            cancel: 'Not now'
+        const yes = await askPolicies({
+            kind: 'extend',
+            full: payOpt === 'full',
+            host: dlg,
+            lead: `${b.ref} will be extended by ${hrs(h)}, until ${endTime(b.start, b.hours + h)}, once staff verify your GCash ${payOpt === 'full' ? 'full payment' : 'down payment'} of ${peso(dp)}.${payOpt === 'full' ? '' : ` The remaining ${peso(cost - dp)} is paid at the studio.`}`,
+            ok: 'I agree, send request'
         });
-        if (!yes)
+        if (!yes || !dlg.open)
             return;
         const exGo = $('#ex-go');
         btnBusy(exGo, 'Sending…');

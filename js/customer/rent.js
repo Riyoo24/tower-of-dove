@@ -9,7 +9,7 @@ import { sb } from '../config/supabaseClient.js';
 import { loadMyBookings, loadMyRentals } from './data.js';
 import { normRef } from './myBookings.js';
 import { blockMessage, isBlocked } from './damageBlock.js';
-import { askConfirm, showIdViewer, showStockAlert, showSuccess } from './ui.js';
+import { showIdViewer, showStockAlert, showSuccess } from './ui.js';
 import { PAY_DOWN, PAY_FULL, PAY_LATER, dueNow, onPayOption, optName, payOptionHtml, readPayOption } from '../shared/payOption.js';
 import { allocationMessage, clearCart, qtyIn, remainingFor, setQty, stockOf, trimCartToStock } from './cart.js';
 import { clearSavedCart, saveCart, saveRentMode } from './cartStore.js';
@@ -18,7 +18,7 @@ import { equipmentImage } from '../shared/cards.js';
 import { bindToolbar, matchesSearch, suggestFor, suggestionsHtml, toolbarHtml } from '../shared/eqFilter.js';
 import { EQUIPMENT, STUDIOS, dataReady, gcashQrUrl } from '../shared/catalog.js';
 import { gcashProofHtml, initGcashProof, uploadGcashProof } from '../shared/gcashProof.js';
-import { rentalNoShowTerms } from './noShow.js';
+import { askPolicies } from './policyModal.js';
 import { isMember } from '../shared/session.js';
 import { guestBookings } from '../shared/guestStore.js';
 import { HOLD_TOKEN, holdEquipment, releaseHold } from '../shared/holds.js';
@@ -142,7 +142,6 @@ function renderPayTexts() {
             $(`#${q}-kind`).textContent = kind;
         $(`#${g}-l`).firstChild.textContent = `GCash reference number (${kind}) `;
     });
-    $('#or-agreetxt').innerHTML = `I agree that: the <b>${full ? 'full payment' : '50% down payment'} is non-refundable</b> if I cancel; the price covers <b>up to 8 hours</b> (returning earlier does not lower it); each extra hour adds one-eighth of the item's price; and returning <b>late</b> (after my return time) adds the same charge per hour, paid at the studio. If it is <b>not returned by 10:00 PM</b>, the studio is closed until <b>10:00 AM</b> the next day and late fees keep adding hourly.${full ? '' : rentalNoShowTerms()}`;
 }
 
 function renderSummary() {
@@ -551,7 +550,6 @@ function updateRequestButton() {
 }
 
 /* The rules of the checkout form. Each is [field, () => message]; they are used when a field is left and when the request is sent. */
-const AGREE_MSG = 'Please tick the box to confirm you agree to the rental terms.';
 const SHOT_MSG = 'Attach a screenshot of your GCash payment.';
 const sameNumber = (a, b) => { const d = v => String(v).replace(/\D/g, ''); return !!d(a) && d(a) === d(b); };   // spaces and dashes are ignored
 const rules = {
@@ -563,7 +561,6 @@ const rules = {
     id: ['#vf', () => check.file($('#vf').files[0], 'Attach a valid ID.')],
     outShot: ['#og-ss', () => check.file(proofs.og.file(), SHOT_MSG)],
     outRef: ['#og', () => check.gcashRef($('#og').value)],
-    agree: ['#or-terms', () => $('#or-agree').checked ? '' : AGREE_MSG],
     addShot: ['#ag-ss', () => check.file(proofs.ag.file(), SHOT_MSG)],
     addRef: ['#ag', () => check.gcashRef($('#ag').value)]
 };
@@ -1087,10 +1084,6 @@ export function initRentTab() {
         renderCart();
     });
     $('#rt').addEventListener('change', renderCart);
-    $('#or-agree').addEventListener('change', e => {
-        if (e.target.checked)
-            $('#or-terms').classList.remove('err');
-    });
     setupProofs();
     liveCheck(Object.values(rules));   // fields are checked when left, and again while a mistake is being fixed
     // the backup number depends on the contact number: re-check it when the contact number changes
@@ -1317,15 +1310,17 @@ async function requestRental() {
             if (!payLater && !runRules(['addShot', 'addRef']))
                 return;   // the wrong fields are marked under themselves
             const money = rentalMoney();
-            const yes = await askConfirm({
-                title: 'Add this equipment to your studio booking?',
-                message: payLater
+            const yes = await askPolicies({
+                kind: 'addon',
+                full: payOpt === 'full',
+                later: payLater,
+                host: $('#rcdlg'),
+                lead: payLater
                     ? `${list} will be added to your running session ${ref} and handed over right away. You pay nothing now. ${peso(money.total)} is added to your balance, which you pay at the studio when your session ends.`
                     : `${list} will be added to booking ${ref}. The cost is added to that booking's total. You are paying ${peso(money.down)} now (${optName(payOpt).toLowerCase()})${payOpt === 'full' ? '.' : `, and ${peso(money.balance)} at the studio.`}`,
-                ok: 'Yes, add to my booking',
-                cancel: 'Not yet'
+                ok: 'I agree, add to my booking'
             });
-            if (!yes)
+            if (!yes || !$('#rcdlg').open)
                 return;
             btnBusy(btn, 'Sending…');
             let ares, error;
@@ -1433,7 +1428,7 @@ async function requestRental() {
         const gref = $('#og').value.replace(/\s/g, ''), file = $('#vf').files[0], hours = outsideHours();
 
         // names, phone numbers, ID, GCash screenshot and reference, terms: each is marked under its own field
-        if (!runRules(['fn', 'ln', 'contact', 'backup', 'id', 'outShot', 'outRef', 'agree']))
+        if (!runRules(['fn', 'ln', 'contact', 'backup', 'id', 'outShot', 'outRef']))
             return;
         if (!pd || !rd)
             return say('Choose the pick-up and return dates.');
@@ -1453,6 +1448,16 @@ async function requestRental() {
             return say(`Outside rentals can be kept for 2 days (${MAX_OUTSIDE_HOURS} hours) at most. Choose a return time within ${MAX_OUTSIDE_HOURS} hours of the pick-up.`);
         if (!payOpt)
             return say('Choose 50% Downpayment or Full Payment.');
+
+        // the rental terms: read and agreed in a pop-up once the fields are right
+        const agreed = await askPolicies({
+            kind: 'outside',
+            full: payOpt === 'full',
+            ok: 'I agree, request rental',
+            host: $('#rcdlg')
+        });
+        if (!agreed || !$('#rcdlg').open)
+            return;
 
         btnBusy(btn, 'Sending…');
         // upload the ID photo first; the request stores only its path
@@ -1495,7 +1500,6 @@ async function requestRental() {
         updateIdPreview();
         proofs.og.reset();
         $('#og').value = '';
-        $('#or-agree').checked = false;
         renderCart();
         await loadMyRentals();
         $('#rcdlg').close();

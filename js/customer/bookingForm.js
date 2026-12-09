@@ -4,7 +4,7 @@
    storage upload of the payment screenshot. Opened from the Book Now button.
    ===================================================================== */
 
-import { noShowTerms } from './noShow.js';
+import { askPolicies, policyOpen } from './policyModal.js';
 import { PAY_DOWN, dueNow, onPayOption, optName, payOptionHtml, readPayOption } from '../shared/payOption.js';
 import { allocationMessage, clearCart, maxFor, qtyIn, remainingFor, setQty, stockOf, trimCartToStock } from './cart.js';
 import { state } from './state.js';
@@ -119,9 +119,6 @@ function updateTotals() {
     $('#bk-balnote').hidden = full;
     $('#bk-paidnote').hidden = !full;
     $('#bk-reflabel').firstChild.textContent = full ? 'GCash reference number (full payment) ' : 'GCash reference number (down payment) ';
-    $('#bk-agreetxt').innerHTML = full
-        ? 'I understand and agree that the <b>full payment is non-refundable</b> if this booking/reservation is cancelled.'
-        : 'I understand and agree that the <b>50% down payment is non-refundable</b> if this booking/reservation is cancelled, and that I pay the <b>remaining balance at the studio</b>.' + noShowTerms();
     $('#bk-holdnote').textContent = full ? 'Your payment starts as Pending until staff verify it.' : 'Your down payment starts as Pending until staff verify it.';
     $('#bk-when').textContent = SLOTS[state.draft.t];
     if ($('#bk-qa'))
@@ -619,10 +616,6 @@ export async function openBook(startIndex, prefill = null) {
           </div>
         </div>
 
-        <label class="terms" id="bk-terms">
-          <input type="checkbox" id="bk-agree">
-          <span id="bk-agreetxt">I understand and agree that the <b>50% down payment is non-refundable</b> if this booking/reservation is cancelled, and that I pay the <b>remaining balance at the studio</b>.${noShowTerms()}</span>
-        </label>
         <div class="alert" id="bk-e" hidden></div>
         <p class="hold" id="bk-holdnote">Your down payment starts as Pending until staff verify it.</p>
         <div class="co-foot bk-foot">
@@ -706,7 +699,6 @@ export async function openBook(startIndex, prefill = null) {
         $('#bk-paybox').hidden = reg;
         if ($('#bk-emrow'))
             $('#bk-emrow').hidden = reg;   // the account's own email is used after registering
-        $('#bk-terms').hidden = reg;
         $('#bk-holdnote').hidden = reg;
         $('#bk-foot-due').hidden = reg;     // nothing is paid yet when registering first
         $('#bk-regnote').hidden = !reg;
@@ -752,8 +744,7 @@ export async function openBook(startIndex, prefill = null) {
         ['#bk-p', () => check.phone($('#bk-p').value)],
         ...(guest ? [['#bk-em', () => check.email($('#bk-em').value)]] : []),
         ['#bk-ss', () => check.file(proof.file(), 'Attach a screenshot of your GCash payment.')],
-        ['#bk-g', () => check.gcashRef($('#bk-g').value)],
-        ['#bk-terms', () => $('#bk-agree').checked ? '' : 'Please tick the box to confirm you understand the no-refund policy.']
+        ['#bk-g', () => check.gcashRef($('#bk-g').value)]
     ];
     liveCheck(fieldRules());
     onPayOption('bk', updateTotals);
@@ -772,12 +763,6 @@ export async function openBook(startIndex, prefill = null) {
         }
     };
     renderAddOnSummary();
-    $('#bk-agree').onchange = e => {
-        if (e.target.checked) {
-            $('#bk-terms').classList.remove('err');
-            bkError('');
-        }
-    };
 
     // the studio's GCash QR (uploaded by the owner in Settings), shown above the reference number
     const qr = $('#bk-qr');
@@ -832,7 +817,7 @@ export async function openBook(startIndex, prefill = null) {
 
     clearInterval(state.idleTimer);
     state.idleTimer = setInterval(() => {
-        if (eqDlg.open)
+        if (eqDlg.open || policyOpen())
             idleDeadline = Date.now() + IDLE_TTL;   // busy in the add-on window on top: the idle time waits
         const left = state.idleUntil - Date.now(), idleLeft = idleDeadline - Date.now();
         if (left <= 0 || idleLeft <= 0) {
@@ -895,6 +880,17 @@ export async function openBook(startIndex, prefill = null) {
             return bkError('Choose 50% Downpayment or Full Payment.');
         // every wrong field is marked under itself and the page jumps to the first one
         if (!applyChecks(fieldRules().filter(([t]) => method === 'GCash' || !PAY_FIELDS.includes(t)).map(([t, rule]) => [t, rule()])))
+            return;
+
+        // the terms: read and agreed in a pop-up once the fields are right (the slot hold and its timer keep running behind it)
+        const agreed = await askPolicies({
+            kind: 'booking',
+            full: payOpt === 'full',
+            ok: 'I agree, submit booking',
+            host: bkDlg,
+            note: `Your slot is held for about ${Math.max(1, Math.ceil((state.idleUntil - Date.now()) / 60000))} more minutes.`
+        });
+        if (!agreed || !state.draft || !bkDlg.open)
             return;
 
         // the hold was lost earlier (keepAlive or a failed time change): try once more before sending,

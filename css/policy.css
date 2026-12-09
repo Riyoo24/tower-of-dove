@@ -1,0 +1,194 @@
+/* =====================================================================
+   policy.css - the "Before you submit: please read our policies" pop-up (js/customer/policyModal.js)
+   Uses the palette from base.css. Loaded by pages/customer.html.
+   ===================================================================== */
+dialog.pol-dlg {
+    margin: auto;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 0;
+    width: calc(100% - 28px);
+    max-width: 600px;
+    max-height: calc(100dvh - 28px);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 24px 70px #000c;
+    overflow: hidden;
+}
+
+dialog.pol-dlg[open] {
+    display: flex;
+    flex-direction: column;
+    animation: polIn .18s ease-out;
+}
+
+dialog.pol-dlg::backdrop {
+    background: #0B0B0DB3;
+    backdrop-filter: blur(2px);
+}
+
+@keyframes polIn {
+    from { opacity: 0; transform: translateY(10px) scale(.985); }
+    to { opacity: 1; transform: none; }
+}
+
+.pol-h {
+    padding: 20px 22px 12px;
+}
+
+.pol-h h2 {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin: 0 0 4px;
+    font-size: 20px;
+    outline: none;
+}
+
+.pol-h h2 svg {
+    flex: none;
+    color: var(--brand-hi);
+}
+
+.pol-h p {
+    margin: 0;
+    color: var(--mut);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.pol-h p:empty {
+    display: none;
+}
+
+.pol-body {
+    margin: 0 22px;
+    padding: 16px 14px 18px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    max-height: min(46vh, 340px);
+    scrollbar-width: thin;
+    scrollbar-color: #5A5A66 transparent;
+}
+
+.pol-body:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.pol-body::-webkit-scrollbar {
+    width: 10px;
+}
+
+.pol-body::-webkit-scrollbar-thumb {
+    background: #5A5A66;
+    border-radius: 6px;
+    border: 2px solid var(--surface);
+}
+
+.pol-sec + .pol-sec {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.pol-sec h3 {
+    font-size: 17px;
+    margin: 0 0 8px;
+}
+
+.pol-sec p {
+    font-size: 14.5px;
+    line-height: 1.5;
+    margin: 0 0 10px;
+}
+
+.pol-sec p.pol-ex {
+    margin: 10px 0 4px;
+}
+
+.pol-sec ul {
+    margin: 0 0 10px 20px;
+    padding: 0;
+}
+
+.pol-sec li {
+    margin: 4px 0;
+    font-size: 14.5px;
+    line-height: 1.5;
+}
+
+.pol-sec b {
+    font-weight: 600;
+}
+
+.pol-f {
+    padding: 14px 22px 18px;
+}
+
+.pol-ag {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin: 0 -10px 14px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.pol-ag input {
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    flex: none;
+    accent-color: var(--brand-hi);
+}
+
+.pol-ag.err {
+    border-color: var(--bad);
+    background: var(--bad-bg);
+    animation: polNudge .3s;
+}
+
+@keyframes polNudge {
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+}
+
+.pol-f .acts {
+    margin-top: 0;
+}
+
+.pol-f .btn.gold[aria-disabled="true"] {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+    .pol-h,
+    .pol-f {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    .pol-body {
+        margin: 0 16px;
+    }
+
+    .pol-f .acts .btn {
+        flex: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    dialog.pol-dlg[open],
+    .pol-ag.err {
+        animation: none;
+    }
+}
