@@ -454,6 +454,7 @@ function inUseCard(o) {
     const now = Date.now();
     const pct = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs ? Math.min(1, Math.max(0, (now - startMs) / (endMs - startMs))) : null;
     const countdown = returnCountdownHtml(o);
+    const manilaHour = new Date(now + 8 * 3600e3).getUTCHours(), closedNow = manilaHour >= 22 || manilaHour < 10;   // studio closed 10 PM - 10 AM
     const photos = o.lines.filter(l => l.beforePhotoPath);
     return `<section class="mc-hero" aria-label="Gear in use">
         <div class="mc-hero-l col">
@@ -467,7 +468,7 @@ function inUseCard(o) {
                 <div class="mc-window"><span>Return by ${esc(pickReturn(o).ret)}</span></div>
                 <div class="mc-count">${countdown || pill(o.status, RN_TONE[o.status] || 'mute')}</div>
                 ${pct === null ? '' : `<div class="mc-bar${now > endMs ? ' is-late' : ''}" data-from="${startMs}" data-to="${endMs}" aria-hidden="true"><i style="width:${pct * 100}%"></i></div>`}
-                <div class="mc-hint">Late returns are charged a fee per extra hour.</div>
+                <div class="mc-hint">${closedNow && now > Date.parse(first.due) ? 'Studio closed. Return from 10:00 AM. Late fees keep adding hourly.' : 'Late returns are charged a fee per extra hour.'}</div>
             </div>
             <div class="mc-btns">
                 <button type="button" class="mc-ghost" data-ract="details" data-ref="${esc(o.rentalRef)}">Details</button>
@@ -855,7 +856,7 @@ async function showRentalDetails(rentalRef) {
         extraHtml: damageHtml + proofHtml,
         shot: 'It is your official receipt. Show it to our staff when you collect or use the equipment so we can verify your rental.',
         note: isOutsideRental
-            ? 'Each hour beyond 8 hours adds one-eighth of the item price. Returning late adds the same charge for every hour late.'
+            ? 'Each hour beyond 8 hours adds one-eighth of the item price. Returning late adds the same charge for every hour late. If it is not returned by 10:00 PM, the studio is closed and it can only be returned from 10:00 AM the next day. Late fees keep adding hourly until it is returned.'
             : ''
     });
 }

@@ -83,6 +83,25 @@ const mkWhen = (aLabel: string, aTs: string, bLabel: string, bTs: string): When 
   len: spanHrs(aTs, bTs),
 });
 
+/* Outside rental: the exact due time and the overdue / closed-overnight rule (113_outside_due_cap.sql). Same formula as rental_due_at:
+   the return time, or pick-up + 8 h when later, never later than 10:00 PM (Manila) on the pick-up day. Rentals made before the
+   rule (rule_version 1) keep the old due time. Late fee per hour = one-eighth of the price of the items. */
+const manilaYmd = (ms: number) => new Date(ms + 8 * 36e5).toISOString().slice(0, 10);
+const longDay = (ms: number) => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(ms));
+async function dueNotice(db: any, o: any): Promise<string> {
+  try {
+    if (!o?.pickup_date || !o?.return_date || o.rental_type !== 'Outside') return '';
+    const { data: ds } = await db.from('rental_detail').select('quantity, unit_price_at_request').eq('rental_order_id', o.rental_order_id);
+    const perHour = ((ds ?? []) as any[]).reduce((t, d) => t + (Number(d.quantity) || 0) * (Number(d.unit_price_at_request) || 0), 0) / 8;
+    const pick = new Date(o.pickup_date).getTime(), ret = new Date(o.return_date).getTime();
+    const closing = new Date(`${manilaYmd(pick)}T22:00:00+08:00`).getTime();
+    const due = Number(o.rule_version ?? 1) >= 2 ? Math.max(ret, Math.min(pick + 8 * 36e5, closing)) : Math.max(ret, pick + 8 * 36e5);
+    const next = new Date(`${manilaYmd(due)}T00:00:00Z`).getTime() + 864e5 + 8 * 36e5;
+    const fee = perHour.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return ` Due back by ${clock(new Date(due).toISOString())} on ${longDay(due)}. After that the rental is overdue and late fees of PHP ${fee} per hour start. If it is not returned by 10:00 PM, the studio is closed and it can only be returned from 10:00 AM on ${longDay(next)}. Late fees keep adding hourly until it is returned.`;
+  } catch (_) { return ''; }
+}
+
 /* the chip beside the title: green "Paid in full" or amber "Balance due ..." (prototype .chip) */
 function chipOf(r: Receipt): { text: string; due: boolean } | null {
   if (r.chip != null)
@@ -321,7 +340,7 @@ async function sendVerified(req: Request, db: any, cfg: Smtp, paymentId: number)
         when: outside && ro.pickup_date && ro.return_date ? mkWhen('Pick-up', ro.pickup_date, 'Return', ro.return_date) : undefined,
         lines,
         shot: '',
-        note: outside ? 'Staff verified your payment. Bring the same ID when you pick up the equipment.' + holdNote : 'Staff verified your payment for the added equipment.',
+        note: outside ? 'Staff verified your payment. Bring the same ID when you pick up the equipment.' + holdNote + await dueNotice(db, ro) : 'Staff verified your payment for the added equipment.',
       };
     } else {
       await release();
@@ -1128,7 +1147,7 @@ Deno.serve(async (req) => {
         when: o.pickup_date && o.return_date ? mkWhen('Pick-up', o.pickup_date, 'Return', o.return_date) : undefined,
         lines,
         shot: 'Show it to our staff when you pick up the equipment so we can verify your rental.',
-        note: `Staff will check your ID and verify your ${full ? 'full payment' : 'down payment'}. Bring the same ID when you pick up the equipment.`,
+        note: `Staff will check your ID and verify your ${full ? 'full payment' : 'down payment'}. Bring the same ID when you pick up the equipment.` + await dueNotice(db, o),
       } : {
         subject: `Equipment Request Sent ${bk?.booking_ref ?? ref} - ${STUDIO}`,
         title: 'Equipment request sent!',

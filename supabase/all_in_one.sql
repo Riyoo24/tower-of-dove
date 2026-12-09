@@ -2171,10 +2171,13 @@ create trigger trg_sync_payment_order after update of status on public.rental_or
 -- 1. base duration ---------------------------------------------------------------------------
 update public.equipment set min_hours = 0 where min_hours <> 0;     -- no minimum length any more
 
+-- Overdue rule (113_outside_due_cap.sql): the 8-hour minimum is capped at the 10 PM closing (Manila) on the pick-up day,
+-- and never overrides the return time the customer chose. Run 113_outside_due_cap.sql after the later migration files.
 create or replace function public.rental_due_at(p_pickup timestamptz, p_return timestamptz) returns timestamptz
 language sql immutable as $$
   select case when p_pickup is null or p_return is null then p_return
-              else greatest(p_return, p_pickup + interval '8 hours') end;
+              else greatest(p_return, least(p_pickup + interval '8 hours',
+                   (((p_pickup at time zone 'Asia/Manila')::date + time '22:00') at time zone 'Asia/Manila'))) end;
 $$;
 
 create or replace view public.v_rental_lines with (security_invoker = true) as

@@ -348,7 +348,7 @@ async function drawRentalTx(tx) {
     let body = `<h3>Customer</h3><dl class="dl"><dt>Name</dt><dd>${esc(g.customer)}</dd><dt>Phone</dt><dd>${esc(g.phone || 'Not on file')}</dd></dl>
     <h3>${out ? 'Pick-up and return' : 'Rental'}</h3><dl class="dl"><dt>Rent type</dt><dd>${TYB[g.type]}</dd>
       ${out ? `<dt>Pick-up</dt><dd>${l0.pickup_date ? shortDate(dOf(l0.pickup_date)) + ', ' + tOf(l0.pickup_date) : '-'}</dd><dt>Return by</dt><dd>${l0.return_date ? shortDate(dOf(l0.return_date)) + ', ' + tOf(l0.return_date) : '-'}</dd>
-            <dt>Overdue after</dt><dd>${dueLabel(l0)} <span class="mut">(end of the 8-hour window)</span></dd><dt>Length</dt><dd>${Math.round(num(l0.rental_hours) * 100) / 100} hours scheduled, billed as ${hrs}</dd>`
+            <dt>Overdue after</dt><dd>${dueLabel(l0)} <span class="mut">(the return time, or 8 hours after pick-up if later, never past 10 PM closing)</span></dd><dt>Length</dt><dd>${Math.round(num(l0.rental_hours) * 100) / 100} hours scheduled, billed as ${hrs}</dd>`
             : `<dt>Booking</dt><dd>${esc(g.booking || '-')}</dd>`}
       ${g.reason ? `<dt>Reason</dt><dd>${esc(g.reason)}</dd>` : ''}</dl>
     <h3>Items (${sum(g.lines.map(l => l.quantity))})</h3>

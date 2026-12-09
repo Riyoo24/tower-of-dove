@@ -320,11 +320,17 @@ function bookingCfg(b) {
 
 /* Starting before the scheduled time: the question staff must answer first (also when a balance window follows) */
 const isEarly = iso => !!iso && Date.now() < new Date(iso).getTime();
-const earlySpec = (what, ref, iso) => ({
-    title: 'Start the session early?',
-    message: `Are you sure you want to start the session? ${what} ${ref} is scheduled for ${shortDate(dOf(iso))} at ${tOf(iso)}, and that time has not arrived yet.`,
-    ok: 'Yes, start session'
-});
+const earlySpec = (what, ref, iso) => what === 'Rental'
+    ? {
+        title: 'Issue the equipment early?',
+        message: `Are you sure you want to hand over the equipment now? Rental ${ref} is scheduled for pick-up on ${shortDate(dOf(iso))} at ${tOf(iso)}, and that time has not arrived yet.`,
+        ok: 'Yes, issue equipment'
+    }
+    : {
+        title: 'Start the session early?',
+        message: `Are you sure you want to start the session? ${what} ${ref} is scheduled for ${shortDate(dOf(iso))} at ${tOf(iso)}, and that time has not arrived yet.`,
+        ok: 'Yes, start session'
+    };
 
 /* Start session (Bookings tab, Studio sessions tab, Verify window).
    No balance: the usual "Are you sure?" question. Balance due: the verification window below. */

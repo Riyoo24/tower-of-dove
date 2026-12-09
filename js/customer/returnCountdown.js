@@ -6,9 +6,9 @@
    Three stages, each with its own colour (the same badge colours as the rest of the page):
    1. before the return time you chose      blue, amber in the last hour, red in the last 15 minutes
    2. return time passed, 8-hour window left  amber: "Late fee starts in ..."
-   3. after the full window                   red: "Overdue by ..." with the late fee so far
-   The price covers up to 8 hours, so a late fee only starts after the full window (the rental's due time),
-   even when the chosen return time was earlier. Same rule and same maths as the rental receipt and the reminders.
+   3. after the due time                      red: "Overdue by ..." with the late fee so far; after 10 PM: "Studio closed. Return from 10:00 AM. Fee so far: PHP X"
+   The due time (rental_due_at) is the return time the customer chose, or 8 hours after pick-up when that is later but
+   never later than the 10 PM closing. Same rule and same maths as the rental receipt and the reminders.
    The text refreshes every 30 seconds without redrawing the table (an open Actions menu stays open).
    ===================================================================== */
 
@@ -34,6 +34,15 @@ const clock = ms => new Date(ms).toLocaleString('en-PH', {
     hour: 'numeric',
     minute: '2-digit'
 });
+
+/* The studio is closed from 10:00 PM to 10:00 AM (Manila). Returns to the studio start again at 10:00 AM.
+   closedUntil(now) = the next 10:00 AM when the studio is closed at that moment, otherwise 0. */
+function closedUntil(now) {
+    const m = new Date(now + 8 * HOUR), h = m.getUTCHours();
+    if (h >= 10 && h < 22)
+        return 0;
+    return Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate() + (h >= 22 ? 1 : 0), 10) - 8 * HOUR;
+}
 
 /* What to show for the given moment: the badge (cls + label) and the rows of the hover card. */
 function view(data, now) {
@@ -65,6 +74,17 @@ function view(data, now) {
         };
     }
     const fee = charged + perHour * Math.ceil((now - due) / HOUR);
+    const reopen = closedUntil(now);
+    if (reopen) {   // after 10 PM: nothing can be returned until the studio opens; the late fee keeps adding every hour
+        rows.push(['Late fees started', clock(due)], ['Return from', clock(reopen)], ['Late fee so far', peso(Math.round(fee)), true], ['Rate', rate]);
+        return {
+            cls: 'overdue',
+            label: `Studio closed. Return from 10:00 AM. Fee so far: ${peso(Math.round(fee))}`,
+            title: 'Studio closed',
+            rows,
+            foot: 'Late fees keep adding every hour until the gear is returned.'
+        };
+    }
     rows.push(['Late fees started', clock(due)], ['Late fee so far', peso(Math.round(fee)), true], ['Rate', rate]);
     return {
         cls: 'overdue',

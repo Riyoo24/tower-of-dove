@@ -85,9 +85,9 @@ const MAX_OUTSIDE_HOURS = 48;
 const MAX_OUTSIDE_DAYS = MAX_OUTSIDE_HOURS / 24;
 
 /* The price covers 8 hours, so the return time list starts 8 hours after the pick-up time. When those 8 hours would pass the 10 PM
-   closing (an evening pick-up), the earliest return is the closing time on the pick-up day. The rental is still priced as 8 hours and only
-   becomes overdue 8 hours after the pick-up time (rental_due_at in the database, unchanged). The customer can still bring the gear back
-   earlier in person: the price does not change. */
+   closing (an evening pick-up), the earliest return is the closing time on the pick-up day. The rental is still priced as 8 hours and
+   becomes overdue at the return time the customer chose; the 8-hour minimum is capped at the 10 PM closing (rental_due_at in the database,
+   supabase/113_outside_due_cap.sql). The customer can still bring the gear back earlier in person: the price does not change. */
 const MIN_OUTSIDE_HOURS = 8;
 
 /* 'YYYY-MM-DD' + n days (pure calendar maths, no time zone involved) */
@@ -142,7 +142,7 @@ function renderPayTexts() {
             $(`#${q}-kind`).textContent = kind;
         $(`#${g}-l`).firstChild.textContent = `GCash reference number (${kind}) `;
     });
-    $('#or-agreetxt').innerHTML = `I understand and agree that: the <b>${full ? 'full payment' : '50% down payment'} is non-refundable</b> if I cancel this rental; the price covers <b>up to 8 hours</b> and returning earlier does not lower it; renting for <b>more than 8 hours</b> adds one-eighth of the item's price for every extra hour; and returning the equipment <b>late</b> (after the full 8-hour window) adds the same one-eighth charge for every hour it is late, which I pay at the studio when I return it.${full ? '' : rentalNoShowTerms()}`;
+    $('#or-agreetxt').innerHTML = `I agree that: the <b>${full ? 'full payment' : '50% down payment'} is non-refundable</b> if I cancel; the price covers <b>up to 8 hours</b> (returning earlier does not lower it); each extra hour adds one-eighth of the item's price; and returning <b>late</b> (after my return time) adds the same charge per hour, paid at the studio. If it is <b>not returned by 10:00 PM</b>, the studio is closed until <b>10:00 AM</b> the next day and late fees keep adding hourly.${full ? '' : rentalNoShowTerms()}`;
 }
 
 function renderSummary() {
@@ -177,7 +177,30 @@ function renderSummary() {
     $('#co-foot-due').hidden = false;
 }
 
+/* The overdue notice under the return time: the real due time, the real late fee per hour and the closed-overnight rule.
+   Due time = same formula as rental_due_at in the database: the return time chosen, or pick-up + 8 hours when that is later,
+   but never later than 10:00 PM on the pick-up day. Late fee per hour = one-eighth of the cart's price per 8 hours. */
+function renderDueNotice() {
+    const el = $('#rdue-note'), w = windowFor('out'), keys = Object.keys(curCart()).filter(eqById);
+    if (!el)
+        return;
+    if (state.rentMode !== 'out' || !w || !keys.length || outsideHours() > MAX_OUTSIDE_HOURS) {
+        el.hidden = true;
+        return;
+    }
+    const pickup = manilaParts(w[0]), pickupMs = new Date(w[0]).getTime();
+    const closingMs = new Date(manilaTS(pickup.date, 22)).getTime();
+    const dueMs = Math.max(new Date(w[1]).getTime(), Math.min(pickupMs + MIN_OUTSIDE_HOURS * 3600e3, closingMs));
+    const due = manilaParts(dueMs), perHour = rentalMoney().base / 8;
+    const fee = perHour.toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    el.innerHTML = `<b>Due back by ${hourLabel(due.hour)} on ${esc(longDate(due.date))}.</b> After that the rental is overdue and late fees of PHP ${fee} per hour start. `
+        + `If it is not returned by 10:00 PM, the studio is closed and it can only be returned from 10:00 AM on ${esc(longDate(addDays(due.date, 1)))}. `
+        + 'Late fees keep adding hourly until it is returned.';
+    el.hidden = false;
+}
+
 function renderDuration() {
+    renderDueNotice();
     const el = $('#rdur'), h = outsideHours(), w = windowFor('out'), when = $('#co-when');
     const msg = !outsideFilled() ? 'Choose your pick-up and return date and time.'
         : h === null ? 'The return must be after the pick-up.'
