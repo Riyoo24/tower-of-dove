@@ -8,7 +8,8 @@
                        wrong field and returns true when everything is fine.
    liveCheck(list)     list = [[field, () => message], ...]. After that, a field with something typed in it is checked when
                        the person leaves it, and a field that shows an error is checked again on every key,
-                       so the message goes away the moment it is fixed.
+                       so the message goes away the moment it is fixed. A field that was skipped (left empty while the person moved on
+   to a field further down the form) is flagged as soon as the later field gets focus.
    setFieldError / clearFieldError / clearFieldErrors   for one field, or every field inside a form.
    A field is an element or a selector. The "I agree" box (a label with class "terms") works too.
    ===================================================================== */
@@ -116,13 +117,33 @@ export function applyChecks(list) {
     return !first;
 }
 
+const typed = inp => inp.type !== 'checkbox' && inp.type !== 'radio' && inp.type !== 'file';
+const shown = el => el.getClientRects().length > 0;
+
 export function liveCheck(list) {
+    const rows = list.map(([target, rule]) => [find(target), rule]).filter(([el]) => el);
+    // person moved on to a field below an empty one: mark the empty one(s) above, so a skipped field is never missed
+    const flagSkipped = el => {
+        rows.forEach(([other, rule]) => {
+            if (other === el || other === inputOf(el) || isTerms(other))
+                return;
+            const inp = inputOf(other);
+            if (!typed(inp) || !shown(other) || String(inp.value).trim() !== '')
+                return;
+            if (!(other.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))
+                return;   // only fields above the one now in focus
+            const msg = rule();
+            if (msg)
+                setFieldError(other, msg);
+        });
+    };
     list.forEach(([target, rule]) => {
         const el = find(target);
         if (!el)
             return;
         const inp = inputOf(el);
         const again = () => setFieldError(el, rule());
+        inp.addEventListener('focus', () => flagSkipped(el));
         if (inp.type === 'checkbox') {
             inp.addEventListener('change', () => {
                 if (hasFieldError(el))

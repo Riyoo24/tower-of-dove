@@ -823,6 +823,46 @@ dialog.drawer.wide {
     font-size: 20px;
 }
 
+/* Total + Pay now rows: amount sits right beside its label */
+.co-foot-due.bk-foot-sum {
+    grid-auto-flow: row;
+    justify-content: start;
+    align-items: start;
+    gap: 2px;
+    min-width: 0;
+}
+
+.co-foot-due.bk-foot-sum > div {
+    display: flex;
+    justify-content: flex-start;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.co-foot-due.bk-foot-sum > div > span {
+    white-space: nowrap;
+}
+
+.co-foot-due.bk-foot-sum > div > b {
+    font-size: 18px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.co-foot-due.bk-foot-sum .ft-tot > b {
+    font-size: 15px;
+    color: var(--mut);
+}
+
+@media (max-width: 820px) {
+    .co-foot-due.bk-foot-sum {
+        grid-auto-flow: row;
+        justify-content: start;
+        align-items: start;
+    }
+}
+
 /* the summary card on the Rent equipment tab stays in view beside the equipment list */
 .rsum-card {
     position: sticky;
