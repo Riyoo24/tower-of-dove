@@ -790,6 +790,9 @@ async function showRentalDetails(rentalRef) {
         ...damageLines
     ];
 
+    if (order.handled_by)
+        allLines.push(['Handled by', order.handled_by]);
+
     // Damage fee section: the amount, the reason, and the before / after photos side by side
     let damageHtml = '';
     if (isOutsideRental && damages.length) {
@@ -841,7 +844,7 @@ async function showRentalDetails(rentalRef) {
     }
 
     showSuccess({
-        title: 'Rental receipt',
+        title: 'Rental Summary',
         label: 'Reference code',
         ref: order.ref,
         icon: 'receipt',

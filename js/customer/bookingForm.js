@@ -47,7 +47,6 @@ import {
     normalizeEmail,
     peso,
     pl,
-    shortDate,
     toast
 } from '../shared/utils.js';
 
@@ -988,11 +987,6 @@ export async function openBook(startIndex, prefill = null) {
         lines.push(['Payment option', optName(full ? 'full' : 'down')]);
         lines.push([full ? 'Full payment sent' : 'Down payment sent (50%)', peso(down)]);
         lines.push(['Balance at the studio', full ? 'Paid in full' : peso(balance)]);
-        lines.push([
-            'Pick-up',
-            full ? `Studio ${snap.s.id}, ${shortDate(snap.d)}, ${SLOTS[snap.t]}. Nothing left to pay`
-                : `Studio ${snap.s.id}, ${shortDate(snap.d)}, ${SLOTS[snap.t]}. Pay the balance on arrival`
-        ]);
         lines.push(['Payment', `GCash ${full ? 'full payment' : 'down payment'}, waiting for staff to verify`]);
         lines.push(['Booked on', stampLabel(new Date())]);
         lines.push(['Receipt email', receiptSending(guest ? email : 'your account email'), 'ok-receipt']);
@@ -1002,7 +996,7 @@ export async function openBook(startIndex, prefill = null) {
         bkDlg.close();
         syncRentTab();
         showSuccess({
-            title: 'Successfully booked!',
+            title: 'Booking request sent!',
             calendar: calendarEvent({ ref: row.booking_ref, studio: snap.s.id, date: snap.d, start: SLOTS[snap.t], hours: snap.h, pending: true }),
             label: 'Your booking reference code',
             ref: row.booking_ref,

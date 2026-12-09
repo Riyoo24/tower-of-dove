@@ -3408,6 +3408,7 @@ select
   b.hourly_rate_at_booking,
   round(b.hourly_rate_at_booking * extract(epoch from (b.end_at - b.start_at)) / 3600.0, 2) as total_amount,
   p.payment_id, p.method as payment_method, p.gcash_reference, p.status as payment_status,
+  public.customer_record_staff(b.approved_by) as handled_by,
   b.approved_by, b.created_at,
   b.rejected_reason,
   b.down_payment

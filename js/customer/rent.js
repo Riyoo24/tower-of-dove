@@ -1380,7 +1380,7 @@ async function requestRental() {
                 return;
             }
             showSuccess({
-                title: 'Equipment added to your booking!',
+                title: 'Equipment request sent!',
                 label: 'Booking reference code',
                 ref,
                 lines: [

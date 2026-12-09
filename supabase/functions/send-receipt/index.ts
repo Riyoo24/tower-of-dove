@@ -43,13 +43,16 @@ const WINDOW_MS = 30 * 60 * 1000;
 
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const peso = (n: number) => '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const day = (d: string) => new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(d));
 const shortDay = (d: string) => new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(d));
 const clock = (d: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(d));
 const stamp = (d: string) => `${shortDay(d)}, ${clock(d)}`;
 const maskEmail = (e: string) => { const [u, d] = e.split('@'); return `${u.slice(0, 1)}${'*'.repeat(Math.max(1, Math.min(u.length - 1, 5)))}@${d}`; };
 
 type Line = [string, string];
+type WhenCell = [string, string, string?];   // [label, date, time]
+type When = { a: WhenCell; b: WhenCell; len: string };
+type Mark = 'ok' | 'warn' | 'none';
+type Receipt = { subject: string; title: string; label: string; ref: string; lines: Line[]; note: string; shot: string; mark?: Mark; chip?: string; when?: When };
 
 /* Onsite payment made in cash: what was paid, the cash the customer gave and the change returned (payment.cash_tendered, file 75) */
 const cashPaidLines = (pay: any): Line[] => {
@@ -59,35 +62,113 @@ const cashPaidLines = (pay: any): Line[] => {
     ? [['Amount paid', peso(paid)], ['Paid by', 'Cash'], ['Cash received', peso(t)], ['Change', peso(Math.max(0, Math.round((t - paid) * 100) / 100))]]
     : [];
 };
-type Receipt = { subject: string; title: string; label: string; ref: string; lines: Line[]; note: string; shot: string };
+/* ---- the ONE receipt template (guests and members), matching Rental_Receipt_Prototype_v7.html ----
+   The email is the prototype's "Email" view: a light header strip with the subject, a black body
+   and the dark receipt card (logo + studio + document kind, tick + title + balance chip, dashed
+   reference box, the pick-up/return grid, detail rows, amber note). Tables + inline styles only,
+   so it survives email clients; SITE_URL points at the live site for the logo image. */
+const SITE = Deno.env.get('SITE_URL') ?? 'https://tower-of-dove.vercel.app';
 
-/* ---- the ONE receipt template (guests and members) ---- */
-function render(r: Receipt) {
-  const rows = r.lines.map(([k, v]) =>
-    `<tr><td style="padding:8px 0;color:#6b6358;font-size:14px;vertical-align:top;width:42%">${esc(k)}</td><td style="padding:8px 0;color:#1f1b16;font-size:14px;font-weight:600;text-align:right">${esc(v)}</td></tr>`).join('');
-  const html = `<!doctype html><html><body style="margin:0;background:#f4efe7;font-family:Arial,Helvetica,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4efe7;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;overflow:hidden">
-<tr><td style="background:#1f1b16;padding:20px 24px;color:#e8c26a;font-size:18px;font-weight:700">${esc(STUDIO)}</td></tr>
-<tr><td style="padding:24px">
-<h1 style="margin:0 0 6px;font-size:22px;color:#1f1b16">${esc(r.title)}</h1>
-<p style="margin:0;color:#6b6358;font-size:14px">${esc(r.label)}</p>
-<p style="margin:8px 0 18px;font-size:26px;font-weight:700;letter-spacing:1px;color:#1f1b16">${esc(r.ref)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e6dfd2;border-bottom:1px solid #e6dfd2">${rows}</table>
-${r.shot ? `<p style="margin:18px 0 0;padding:12px;background:#faf6ec;border-radius:8px;font-size:13px;color:#1f1b16"><b>Keep this email as your official receipt.</b> ${esc(r.shot)}</p>` : ''}
-<p style="margin:14px 0 0;font-size:13px;color:#6b6358">${esc(r.note)}</p>
-${CONTACT ? `<p style="margin:14px 0 0;font-size:13px;color:#6b6358">Questions? Contact us at ${esc(CONTACT)}.</p>` : ''}
-</td></tr></table>
-<p style="max-width:520px;margin:12px 0 0;font-size:12px;color:#8a8174">You received this email because a booking or rental was made with this address at ${esc(STUDIO)}.</p>
+const isRentalDoc = (r: Receipt) => /rental/i.test(r.label);
+const docWord = (r: Receipt) => (isRentalDoc(r) ? 'rental' : 'booking');
+
+/* "3 hrs" between two timestamps (the middle cell of the when grid); '→' when it cannot be worked out */
+const spanHrs = (a: string, b: string) => {
+  const h = (new Date(b).getTime() - new Date(a).getTime()) / 36e5;
+  return Number.isFinite(h) && h > 0 ? `${Math.round(h * 10) / 10} hrs` : '→';
+};
+const mkWhen = (aLabel: string, aTs: string, bLabel: string, bTs: string): When => ({
+  a: [aLabel, shortDay(aTs), clock(aTs)],
+  b: [bLabel, shortDay(bTs), clock(bTs)],
+  len: spanHrs(aTs, bTs),
+});
+
+/* the chip beside the title: green "Paid in full" or amber "Balance due ..." (prototype .chip) */
+function chipOf(r: Receipt): { text: string; due: boolean } | null {
+  if (r.chip != null)
+    return { text: r.chip, due: !/paid in full/i.test(r.chip) };
+  // the remaining-balance row, not "Balance paid ..." lines (those are amounts already collected)
+  const bal = [...r.lines].reverse().find(([k]) => /balance/i.test(k) && !/paid/i.test(k));
+  if (!bal)
+    return null;
+  if (/paid in full/i.test(bal[1]))
+    return { text: 'Paid in full', due: false };
+  const k = bal[0].toLowerCase();
+  const suffix = /pick/i.test(k) ? 'at pick-up' : /to pay/i.test(k) ? '' : 'at the studio';
+  return { text: `Balance due${suffix ? ` ${suffix}` : ''}`, due: true };
+}
+
+function render(r: Receipt, to: string) {
+  const rental = isRentalDoc(r);
+  const docLabel = rental ? 'Rental summary' : 'Booking summary';
+  const mark = r.mark ?? 'ok';
+  const tickColor = mark === 'warn' ? '#f0a63a' : mark === 'none' ? '#9a9aa5' : '#4ed3a0';
+  const tickGlyph = mark === 'warn' ? '!' : mark === 'none' ? '' : '✓';
+  const chip = chipOf(r);
+  const chipColor = chip?.due ? '#f0a63a' : '#4ed3a0';
+  const chipBg = chip?.due ? '#f0a63a14' : '#4ed3a01f';
+  const shotText = (r.shot || '').replace(/official receipt/i, 'booking summary');   // the email is a summary, not a BIR official receipt
+  const lead = `${rental ? 'Rental' : 'Booking'} reference only:`;
+  const fine = `(Note: This summary is for ${docWord(r)} verification only and is not a BIR-registered Official Receipt or Invoice.)`;
+  const logo = `${SITE}/assets/img/logo.png`;
+
+  /* detail rows */
+  const rows = r.lines.map(([k, v]) => {
+    const tot = /^(equipment )?total$/i.test(k);
+    return `<tr><td style="padding:6px 0;border-bottom:1px solid #2a2a30;color:#9a9aa5;font-size:13.5px;vertical-align:top;width:42%">${esc(k)}</td><td style="padding:6px 0;border-bottom:1px solid #2a2a30;color:#f2f2f4;font-size:${tot ? 16 : 13.5}px;font-weight:${tot ? 700 : 600};text-align:right;vertical-align:top">${esc(v)}</td></tr>`;
+  }).join('');
+
+  /* pick-up / return grid (prototype .when): two field cells with a duration between them */
+  const whenCell = (c: WhenCell) => `<td width="50%" style="padding:0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f0f12;border:1px solid #2a2a30;border-radius:10px"><tr><td style="padding:7px 10px;font-size:13px;line-height:1.4;color:#f2f2f4"><div style="font-size:11.5px;color:#9a9aa5">${esc(c[0])}</div><div style="font-size:14px;font-weight:700">${esc(c[1])}</div>${c[2] ? `<div>${esc(c[2])}</div>` : ''}</td></tr></table></td>`;
+  const when = r.when
+    ? `<tr><td style="padding:0 20px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${whenCell(r.when.a)}<td width="44" align="center" valign="middle" style="padding:0 6px;font-size:12px;color:#9a9aa5">${esc(r.when.len)}</td>${whenCell(r.when.b)}</tr></table></td></tr>`
+    : '';
+
+  const html = `<!doctype html><html><body style="margin:0;background:#000000">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#000000;padding:22px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px">
+<tr><td style="background:#e9e9ee;color:#222;border-radius:10px 10px 0 0;padding:12px 18px;font-size:13px;line-height:1.4">
+<b style="display:block;font-size:16px;margin-bottom:2px">${esc(r.subject)}</b>
+From ${esc(STUDIO)}, to ${esc(to)}
+</td></tr>
+<tr><td align="center" style="padding:0 0 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#141417;border:1px solid #2a2a30;border-radius:14px">
+<tr><td style="padding:16px 20px 12px;border-bottom:1px solid #2a2a30;text-align:center"><table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-block"><tr>
+<td width="40"><img src="${logo}" width="40" height="40" alt="${esc(STUDIO)}" style="display:block;border-radius:50%"></td>
+<td style="padding-left:10px"><div style="font-size:14px;font-weight:700;color:#f2f2f4">${esc(STUDIO)}</div><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#f2f2f4;margin-top:2px">${esc(docLabel)}</div></td>
+</tr></table></td></tr>
+<tr><td style="padding:14px 20px 12px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+${mark !== 'none' ? `<td width="30" height="30" align="center" valign="middle" style="border:2px solid ${tickColor};border-radius:50%;color:${tickColor};font-size:15px;font-weight:700;line-height:30px">${tickGlyph}</td>` : ''}
+<td style="padding-left:${mark === 'none' ? 0 : 10}px;font-size:18px;font-weight:700;line-height:1.2;color:#f2f2f4;vertical-align:middle">${esc(r.title)}</td>
+${chip ? `<td align="right" valign="middle" style="padding-left:10px;white-space:nowrap"><span style="display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:${chipBg};color:${chipColor}">${esc(chip.text)}</span></td>` : ''}
+</tr></table></td></tr>
+<tr><td style="padding:0 20px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f0f12;border:1px dashed #2a2a30;border-radius:10px"><tr><td style="padding:9px 12px"><div style="font-size:11.5px;color:#9a9aa5">${esc(r.label)}</div><div style="font:700 22px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#f2f2f4">${esc(r.ref)}</div></td></tr></table></td></tr>
+${when}
+${rows ? `<tr><td style="padding:0 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr>` : ''}
+<tr><td style="padding:14px 20px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0a63a14;border:1px solid #f0a63a;border-radius:10px"><tr><td style="padding:10px 12px;font-size:12.5px;line-height:1.5;color:#f2f2f4"><b style="color:#f0a63a">${esc(lead)}</b> ${r.shot ? 'Keep this email as your confirmation copy. ' : ''}${esc(shotText)}${r.note ? ` ${esc(r.note)}` : ''} <i style="color:#9a9aa5">${esc(fine)}</i></td></tr></table>
+${CONTACT ? `<p style="margin:10px 0 0;font-size:12px;color:#9a9aa5">Questions? Contact us at ${esc(CONTACT)}.</p>` : ''}</td></tr>
+</table>
+<p style="max-width:440px;margin:14px auto 0;font-size:11.5px;line-height:1.5;color:#9a9aa5;text-align:center">You received this email because a booking or rental was made with this address at ${esc(STUDIO)}.</p>
+</td></tr>
+</table>
 </td></tr></table></body></html>`;
-  const text = [`${STUDIO}`, '', r.title, `${r.label}: ${r.ref}`, '', ...r.lines.map(([k, v]) => `${k}: ${v}`), '', ...(r.shot ? [`Keep this email as your official receipt. ${r.shot}`] : []), r.note].join('\n');
+
+  const whenText = (c: WhenCell) => `${c[0]}: ${[c[1], c[2]].filter(Boolean).join(', ')}`;
+  const text = [
+    STUDIO, '', `${docLabel}: ${r.title}`, `${r.label}: ${r.ref}`, '',
+    ...(r.when ? [whenText(r.when.a), whenText(r.when.b), r.when.len, ''] : []),
+    ...r.lines.map(([k, v]) => `${k}: ${v}`), '',
+    ...(r.shot ? [`Keep this email as your confirmation copy. ${shotText}`] : []),
+    r.note, fine,
+    ...(CONTACT ? [`Questions? Contact us at ${CONTACT}.`] : []),
+  ].join('\n');
   return { html, text };
 }
 
 type Smtp = { host: string; port: number; user: string; pass: string; from: string };
 
 async function deliver(cfg: Smtp, to: string, r: Receipt) {
-  const { html, text } = render(r);
+  const { html, text } = render(r, to);
   // port 465 = implicit TLS (Gmail); port 587 = STARTTLS
   const smtp = new SMTPClient({
     connection: { hostname: cfg.host, port: cfg.port, tls: cfg.port === 465, auth: { username: cfg.user, password: cfg.pass } },
@@ -125,8 +206,9 @@ async function sendVerified(req: Request, db: any, cfg: Smtp, paymentId: number)
   const caller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
   const { data: who } = await caller.auth.getUser();
   if (!who?.user) return json({ error: 'Please log in again.' }, 401);
-  const { data: me } = await db.from('app_user').select('status').eq('auth_user_id', who.user.id).maybeSingle();
+  const { data: me } = await db.from('app_user').select('status, first_name, last_name').eq('auth_user_id', who.user.id).maybeSingle();
   if (!me || me.status !== 'Active') return json({ error: 'Only staff can send this email.' }, 403);
+  const staffName = `${me.first_name ?? ''} ${me.last_name ?? ''}`.trim() || 'Staff';
 
   // claim: the payment must be Verified and its email not yet sent
   const { data: pay, error: claimErr } = await db.from('payment')
@@ -160,15 +242,17 @@ async function sendVerified(req: Request, db: any, cfg: Smtp, paymentId: number)
     if (ext && bk) {
       const { data: studio } = await db.from('studio').select('name').eq('studio_id', bk.studio_id).maybeSingle();
       const left = Math.max(0, (Number(ext.extra_cost) || 0) - (Number(ext.down_payment) || 0));
+      const newEnd = new Date(new Date(bk.end_at).getTime() + (Number(ext.extra_hours) || 0) * 36e5).toISOString();
       receipt = {
         subject: `Your session extension is verified - ${bk.booking_ref}`,
         title: 'Your session extension is verified!',
         label: 'Booking reference code',
         ref: bk.booking_ref,
+        when: mkWhen('Start', bk.start_at, 'End', newEnd),
         lines: [
           ['Studio', studio?.name ?? 'Studio'],
-          ['Session now', `${shortDay(bk.start_at)}, ${clock(bk.start_at)} to ${clock(bk.end_at)} (+${ext.extra_hours} hr)`],
           ['Balance at the studio', left > 0 ? peso(left) : 'Paid in full'],
+          ['Handled by', staffName],
         ],
         shot: '',
         note: 'Staff verified your payment and your session has been extended.',
@@ -189,16 +273,17 @@ async function sendVerified(req: Request, db: any, cfg: Smtp, paymentId: number)
         } catch (_) { /* file 78 not run yet: no extra lines */ }
       }
       receipt = {
-        subject: `Your booking is verified - ${bk.booking_ref} - ${STUDIO}`,
-        title: 'Your booking is verified!',
+        subject: `Booking Summary ${bk.booking_ref} - ${STUDIO}`,
+        title: 'Booking summary',
         label: 'Your booking reference code',
         ref: bk.booking_ref,
+        when: mkWhen('Start', bk.start_at, 'End', bk.end_at),
         lines: [
           ['Studio', studio?.name ?? 'Studio'],
-          ['When', `${shortDay(bk.start_at)}, ${clock(bk.start_at)} to ${clock(bk.end_at)}`],
           ...cashPaidLines(pay),
           ['Balance at the studio', left > 0.005 ? peso(left) : 'Paid in full'],
           ...holdLine,
+          ['Handled by', staffName],
         ],
         shot: '',
         note: 'Staff verified your payment and your booking is confirmed. See you at the studio!' + holdNote,
@@ -214,7 +299,6 @@ async function sendVerified(req: Request, db: any, cfg: Smtp, paymentId: number)
       const lines: Line[] = [];
       if (!outside && parent?.booking_ref) lines.push(['Studio booking', parent.booking_ref]);
       lines.push(['Items', ((details ?? []) as any[]).map((d) => `${d.equipment?.name ?? 'Equipment'} x${d.quantity}`).join(', ')]);
-      if (outside) lines.push(['Pick-up', stamp(ro.pickup_date)]);
       lines.push(...cashPaidLines(pay));
       lines.push([outside ? 'Balance at pick-up' : 'Balance at the studio', left > 0.005 ? peso(left) : 'Paid in full']);
       // no-show terms (111_rental_no_show.sql): when a balance is left on an outside rental, tell the customer until when the gear is held
@@ -228,11 +312,14 @@ async function sendVerified(req: Request, db: any, cfg: Smtp, paymentId: number)
           }
         } catch (_) { /* file 111 not run yet: no extra lines */ }
       }
+      lines.push(['Handled by', staffName]);
       receipt = {
-        subject: `Your ${outside ? 'rental' : 'equipment add-on'} is verified - ${ro.rental_ref} - ${STUDIO}`,
-        title: outside ? 'Your rental is verified!' : 'Your equipment add-on is verified!',
+        subject: `${outside ? 'Rental' : 'Equipment add-on'} Summary ${ro.rental_ref} - ${STUDIO}`,
+        title: outside ? 'Rental summary' : 'Equipment add-on summary',
         label: outside ? 'Your rental reference code' : 'Rental reference code',
-        ref: ro.rental_ref, lines,
+        ref: ro.rental_ref,
+        when: outside && ro.pickup_date && ro.return_date ? mkWhen('Pick-up', ro.pickup_date, 'Return', ro.return_date) : undefined,
+        lines,
         shot: '',
         note: outside ? 'Staff verified your payment. Bring the same ID when you pick up the equipment.' + holdNote : 'Staff verified your payment for the added equipment.',
       };
@@ -328,8 +415,6 @@ async function sendBalance(req: Request, db: any, cfg: Smtp, target: string, ref
       }
       if (name) lines.push(['Name', name]);
       lines.push(['Studio', studio?.name ?? 'Studio']);
-      lines.push(['Date', day(owner.start_at)]);
-      lines.push(['Time', `${clock(owner.start_at)} to ${clock(owner.end_at)}`]);
       for (const o of addonOrders) for (const d of (o as any).rental_detail ?? []) lines.push(['Add-on', `${d.equipment?.name ?? 'Equipment'} x${d.quantity}`]);
       lines.push(['Total', peso(total)]);
       lines.push(['Balance paid at the studio', peso(collected)]);
@@ -342,7 +427,9 @@ async function sendBalance(req: Request, db: any, cfg: Smtp, target: string, ref
         subject: `Fully paid receipt - ${owner.booking_ref} - ${STUDIO}`,
         title: 'Payment received. You are fully paid!',
         label: 'Your booking reference code',
-        ref: owner.booking_ref, lines,
+        ref: owner.booking_ref,
+        when: mkWhen('Start', owner.start_at, 'End', owner.end_at),
+        lines,
         shot: 'It shows your booking is paid in full.',
         note: 'Thank you! Staff received your remaining balance. Nothing is left to pay for this booking.',
       };
@@ -356,10 +443,6 @@ async function sendBalance(req: Request, db: any, cfg: Smtp, target: string, ref
       if (name) lines.push(['Name', name]);
       if (!outside && parent?.booking_ref) lines.push(['Studio booking', parent.booking_ref]);
       lines.push(['Items', ((details ?? []) as any[]).map((d) => `${d.equipment?.name ?? 'Equipment'} x${d.quantity}`).join(', ')]);
-      if (outside) {
-        lines.push(['Pick-up', stamp(owner.pickup_date)]);
-        lines.push(['Return', stamp(owner.return_date)]);
-      }
       lines.push([outside ? 'Total' : 'Equipment total', peso(Number(total) || 0)]);
       lines.push([outside ? 'Balance paid at pick-up' : 'Balance paid at the studio', peso(collected)]);
       lines.push(['Paid by', method]);
@@ -371,7 +454,9 @@ async function sendBalance(req: Request, db: any, cfg: Smtp, target: string, ref
         subject: `Fully paid receipt - ${owner.rental_ref} - ${STUDIO}`,
         title: 'Payment received. You are fully paid!',
         label: outside ? 'Your rental reference code' : 'Rental reference code',
-        ref: owner.rental_ref, lines,
+        ref: owner.rental_ref,
+        when: outside && owner.pickup_date && owner.return_date ? mkWhen('Pick-up', owner.pickup_date, 'Return', owner.return_date) : undefined,
+        lines,
         shot: 'It shows your rental is paid in full.',
         note: outside
           ? 'Thank you! Staff received your remaining balance. Late returns and damage, if any, are charged separately.'
@@ -462,7 +547,9 @@ async function sendDamagePaid(req: Request, db: any, cfg: Smtp, ref: string) {
       subject: `Damage fee paid receipt - ${owner.rental_ref} - ${STUDIO}`,
       title: left > 0.005 ? 'Payment received. Thank you!' : 'Payment received. Your damage fee is fully paid!',
       label: 'Your rental reference code',
-      ref: owner.rental_ref, lines,
+      ref: owner.rental_ref,
+      when: owner.rental_type === 'Outside' && owner.pickup_date && owner.return_date ? mkWhen('Pick-up', owner.pickup_date, 'Return', owner.return_date) : undefined,
+      lines,
       shot: left > 0.005 ? 'It shows the damage fee you paid.' : 'It shows your damage fee is paid in full.',
       note: left > 0.005
         ? 'Thank you! Staff received your damage fee payment. Part of the damage fee is still unpaid.'
@@ -550,7 +637,9 @@ async function sendLateFeePaid(req: Request, db: any, cfg: Smtp, ref: string) {
       subject: `Late fee paid receipt - ${owner.rental_ref} - ${STUDIO}`,
       title: left > 0.005 ? 'Payment received. Thank you!' : 'Payment received. Your late fee is fully paid!',
       label: 'Your rental reference code',
-      ref: owner.rental_ref, lines,
+      ref: owner.rental_ref,
+      when: owner.rental_type === 'Outside' && owner.pickup_date && owner.return_date ? mkWhen('Pick-up', owner.pickup_date, 'Return', owner.return_date) : undefined,
+      lines,
       shot: left > 0.005 ? 'It shows the late fee you paid.' : 'It shows your late fee is paid in full.',
       note: left > 0.005
         ? 'Thank you! Staff received your late fee payment. Part of the late fee is still unpaid.'
@@ -630,7 +719,6 @@ async function sendReplacement(req: Request, db: any, cfg: Smtp, body: any) {
     const lines: Line[] = [];
     if (name) lines.push(['Name', name]);
     lines.push(['Item no longer available', `${oldName} x${qty}`]);
-    if (outside && ro.pickup_date) lines.push(['Pick-up', stamp(ro.pickup_date)]);
     let receipt: Receipt;
 
     if (isOffer) {
@@ -649,7 +737,9 @@ async function sendReplacement(req: Request, db: any, cfg: Smtp, body: any) {
         subject: `Please choose your replacement item - ${ro.rental_ref} - ${STUDIO}`,
         title: 'Please choose your replacement item',
         label: 'Your rental reference code',
-        ref: ro.rental_ref, lines,
+        ref: ro.rental_ref, mark: 'warn',
+        when: outside && ro.pickup_date && ro.return_date ? mkWhen('Pick-up', ro.pickup_date, 'Return', ro.return_date) : undefined,
+        lines,
         shot: '',
         note: `We are sorry: the item you booked (${oldName}) is not available for your rental. Please log in, open My rentals and choose one of the items above before the deadline. ${row.auto_assign && list[0] ? `If we do not hear from you, ${list[0].name} is swapped in automatically.` : 'If we do not hear from you, our staff will contact you.'} You keep the price you already paid. The prices shown are each item's regular rate.`,
       };
@@ -662,7 +752,9 @@ async function sendReplacement(req: Request, db: any, cfg: Smtp, body: any) {
         subject: `Your rental item was replaced - ${ro.rental_ref} - ${STUDIO}`,
         title: 'Your rental item was replaced',
         label: 'Your rental reference code',
-        ref: ro.rental_ref, lines,
+        ref: ro.rental_ref, mark: 'warn',
+        when: outside && ro.pickup_date && ro.return_date ? mkWhen('Pick-up', ro.pickup_date, 'Return', ro.return_date) : undefined,
+        lines,
         shot: '',
         note: `We are sorry: ${oldName} is not available for your rental, so our staff replaced it with ${row.new_name}. You keep the price you already paid, so nothing extra is charged and nothing is refunded. The price shown is the new item's regular rate. If this does not work for you, please contact us.`,
       };
@@ -728,14 +820,16 @@ async function sendNoShowJobs(req: Request, db: any, cfg: Smtp) {
         const grace = Number(gm) || 15;
         const lines: Line[] = [];
         if (who.name) lines.push(['Name', who.name]);
-        lines.push(['Studio', studio?.name ?? 'Studio'], ['Date', day(b.start_at)], ['Time', `${clock(b.start_at)} to ${clock(b.end_at)}`],
-                   ['Balance to pay', money(Number(bal))]);
+        lines.push(['Studio', studio?.name ?? 'Studio'], ['Balance to pay', money(Number(bal))]);
         if (rel) lines.push(['Slot held until', stamp(rel)]);
         await deliver(cfg, b.receipt_email, {
           subject: `Reminder: your session starts soon - ${b.booking_ref} - ${STUDIO}`,
           title: 'Your session starts soon',
           label: 'Your booking reference code',
-          ref: b.booking_ref, lines,
+          ref: b.booking_ref,
+          mark: 'warn',
+          when: mkWhen('Start', b.start_at, 'End', b.end_at),
+          lines,
           shot: '',
           note: `Please arrive on time and pay the balance at the studio. If the balance is not paid and the session has not started within ${grace} minutes after your start time, the booking is cancelled automatically, the slot is released and the down payment is non-refundable.`
             + (who.member ? ' Running late? Open My bookings and tap "I\'m running late" once for 15 extra minutes (the session still ends on time).' : ''),
@@ -770,14 +864,16 @@ async function sendNoShowJobs(req: Request, db: any, cfg: Smtp) {
           const grace = Number(gm) || 15;
           const lines: Line[] = [];
           if (who.name) lines.push(['Name', who.name]);
-          lines.push(['Studio', studio?.name ?? 'Studio'], ['Date', day(b.start_at)], ['Time', `${clock(b.start_at)} to ${clock(b.end_at)}`],
-                     ['Status', 'Cancelled (no-show)']);
+          lines.push(['Studio', studio?.name ?? 'Studio'], ['Status', 'Cancelled (no-show)']);
           if (Number(b.down_payment) > 0) lines.push(['Down payment kept', money(Number(b.down_payment))]);
           await deliver(cfg, b.receipt_email, {
             subject: `Your booking was released - ${b.booking_ref} - ${STUDIO}`,
             title: 'Your booking was released',
             label: 'Your booking reference code',
-            ref: b.booking_ref, lines,
+            ref: b.booking_ref,
+            mark: 'warn',
+            when: mkWhen('Start', b.start_at, 'End', b.end_at),
+            lines,
             shot: '',
             note: `The balance was not paid and the session did not start within ${grace} minutes after the start time, so the booking was cancelled and the time slot was released for other clients. As stated in the booking terms, the payment already made is non-refundable.`
               + (who.member ? ' You can book a new time from the website (Book again in My bookings).' : ' You are welcome to book a new time on our website.')
@@ -825,13 +921,16 @@ async function sendNoShowJobs(req: Request, db: any, cfg: Smtp) {
           const grace = Number(gm) || 15;
           const lines: Line[] = [];
           if (who.name) lines.push(['Name', who.name]);
-          lines.push(['Items', items], ['Pick-up', stamp(o.pickup_date)], ['Return', stamp(o.return_date)], ['Balance to pay', money(Number(bal))]);
+          lines.push(['Items', items], ['Balance to pay', money(Number(bal))]);
           if (rel) lines.push(['Gear held until', stamp(rel)]);
           await deliver(cfg, o.receipt_email, {
             subject: `Reminder: your rental pick-up is soon - ${o.rental_ref} - ${STUDIO}`,
             title: 'Your rental pick-up is soon',
             label: 'Your rental reference code',
-            ref: o.rental_ref, lines,
+            ref: o.rental_ref,
+            mark: 'warn',
+            when: o.pickup_date && o.return_date ? mkWhen('Pick-up', o.pickup_date, 'Return', o.return_date) : undefined,
+            lines,
             shot: '',
             note: `Please arrive on time, bring the same ID and pay the balance at pick-up. If the balance is not paid and the equipment has not been picked up within ${grace} minutes after your pick-up time, the rental is cancelled automatically, the equipment is released and the down payment is non-refundable. Your return time does not change.`
               + (who.member ? ' Running late? Open My rental and tap "I\'m running late" once for 15 extra minutes.' : ''),
@@ -862,13 +961,16 @@ async function sendNoShowJobs(req: Request, db: any, cfg: Smtp) {
             const grace = Number(gm) || 15;
             const lines: Line[] = [];
             if (who.name) lines.push(['Name', who.name]);
-            lines.push(['Items', items], ['Pick-up', stamp(o.pickup_date)], ['Status', 'Cancelled (no-show)']);
+            lines.push(['Items', items], ['Status', 'Cancelled (no-show)']);
             if (Number(o.down_payment) > 0) lines.push(['Down payment kept', money(Number(o.down_payment))]);
             await deliver(cfg, o.receipt_email, {
               subject: `Your rental was released - ${o.rental_ref} - ${STUDIO}`,
               title: 'Your rental was released',
               label: 'Your rental reference code',
-              ref: o.rental_ref, lines,
+              ref: o.rental_ref,
+              mark: 'warn',
+              when: o.pickup_date && o.return_date ? mkWhen('Pick-up', o.pickup_date, 'Return', o.return_date) : undefined,
+              lines,
               shot: '',
               note: `The balance was not paid and the equipment was not picked up within ${grace} minutes after the pick-up time, so the rental was cancelled and the equipment was released for other customers. As stated in the rental terms, the payment already made is non-refundable.`
                 + (who.member ? ' You can rent again from the website (Rent tab).' : ' You are welcome to rent again on our website.')
@@ -978,22 +1080,21 @@ Deno.serve(async (req) => {
       const lines: Line[] = [
         ['Name', `${cust?.first_name ?? ''} ${cust?.last_name ?? ''}`.trim()],
         ['Studio', studio?.name ?? 'Studio'],
-        ['Date', day(b.start_at)],
-        ['Time', `${clock(b.start_at)} to ${clock(b.end_at)}`],
       ];
       for (const o of addonOrders) for (const d of (o as any).rental_detail ?? []) lines.push(['Add-on', `${d.equipment?.name ?? 'Equipment'} x${d.quantity}`]);
       lines.push(['Total', peso(total)]);
       lines.push(['Payment option', full ? 'Full payment (100%)' : '50% down payment']);
       lines.push([full ? 'Full payment sent' : 'Down payment sent (50%)', peso(down)]);
       lines.push(['Balance at the studio', full ? 'Paid in full' : peso(Math.max(0, total - down))]);
-      lines.push(['Pick-up', `${studio?.name ?? 'Studio'}, ${shortDay(b.start_at)}, ${clock(b.start_at)}. ${full ? 'Nothing left to pay' : 'Pay the balance on arrival'}`]);
       lines.push(['Payment', `GCash ${full ? 'full payment' : 'down payment'}, waiting for staff to verify`]);
       lines.push(['Booked on', stamp(b.created_at)]);
       receipt = {
-        subject: `Your booking request ${ref} - ${STUDIO}`,
+        subject: `Booking Request Sent ${ref} - ${STUDIO}`,
         title: 'Booking request sent!',
         label: 'Your booking reference code',
-        ref, lines,
+        ref,
+        when: mkWhen('Start', b.start_at, 'End', b.end_at),
+        lines,
         shot: 'Show it to our staff when you arrive so we can verify your reservation.',
         note: full
           ? 'Staff confirm your booking once your payment is verified. Nothing is left to pay at the studio. You can also use this code to look up your booking later.'
@@ -1014,25 +1115,23 @@ Deno.serve(async (req) => {
       const lines: Line[] = [['Name', `${cust?.first_name ?? ''} ${cust?.last_name ?? ''}`.trim()]];
       if (!outside && bk?.booking_ref) lines.push(['Studio booking', bk.booking_ref]);
       for (const d of (details ?? []) as any[]) lines.push([outside ? 'Item' : 'Added', `${d.equipment?.name ?? 'Equipment'} x${d.quantity}`]);
-      if (outside) {
-        lines.push(['Pick-up', stamp(o.pickup_date)]);
-        lines.push(['Return', stamp(o.return_date)]);
-      }
       lines.push([outside ? 'Total' : 'Equipment total', peso(t)]);
       lines.push(['Payment option', full ? 'Full payment (100%)' : '50% down payment']);
       lines.push([full ? 'Full payment sent' : 'Down payment sent (50%)', peso(down)]);
       lines.push([outside ? 'Balance at pick-up' : 'Balance at the studio', full ? 'Paid in full' : peso(Math.max(0, t - down))]);
       lines.push(['Requested on', stamp(o.created_at)]);
       receipt = outside ? {
-        subject: `Your rental receipt ${ref} - ${STUDIO}`,
+        subject: `Rental Request Sent ${ref} - ${STUDIO}`,
         title: 'Rental request sent!',
         label: 'Your rental reference code',
-        ref, lines,
+        ref,
+        when: o.pickup_date && o.return_date ? mkWhen('Pick-up', o.pickup_date, 'Return', o.return_date) : undefined,
+        lines,
         shot: 'Show it to our staff when you pick up the equipment so we can verify your rental.',
         note: `Staff will check your ID and verify your ${full ? 'full payment' : 'down payment'}. Bring the same ID when you pick up the equipment.`,
       } : {
-        subject: `Equipment added to your booking ${bk?.booking_ref ?? ref} - ${STUDIO}`,
-        title: 'Equipment added to your booking!',
+        subject: `Equipment Request Sent ${bk?.booking_ref ?? ref} - ${STUDIO}`,
+        title: 'Equipment request sent!',
         label: 'Rental reference code',
         ref, lines,
         shot: 'Show it to our staff when you arrive so we can verify your booking and equipment.',

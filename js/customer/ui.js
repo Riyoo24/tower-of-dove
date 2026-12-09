@@ -205,60 +205,69 @@ export const stampLabel = ts => new Date(ts).toLocaleString('en-PH', {
     minute: '2-digit'
 });
 
-const ICON_OK = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+const ICON_OK = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
 
-const ICON_COPY = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+const ICON_COPY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
 
-const ICON_CAL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+const ICON_CAL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
 
-const ICON_PRINT = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><rect x="6" y="14" width="12" height="8" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>';
+const ICON_PRINT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><rect x="6" y="14" width="12" height="8" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>';
 
-const ICON_CHEV = '<svg class="ok-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const ICON_CHEV = '<svg class="ok-chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
-const ICON_RECEIPT = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>';
-
-/* Success pop-up and booking receipt. Stays open until the customer presses the button (no timer).
-   shot = the sentence shown after "Take a screenshot of this page." (it is the official receipt).
-   lines = [[label, value, optionalElementId]]. calendar = an event from shared/calendar.js (calendarEvent) -> adds "Add to calendar" and "Google Calendar" buttons. extraActions = [{ label, className, onClick }] buttons shown before the closing button (for example "Cancel rental"). */
+/* Success pop-up and booking / rental receipt (layout: css/receipt.css, matching Rental_Receipt_Prototype_v7.html).
+   Stays open until the customer presses the button (no timer).
+   shot = the sentence shown after "Take a screenshot of this page." (it is a booking summary, not a BIR official receipt).
+   lines = [[label, value, optionalElementId]]. Every row is a label/value pair in the detail list; the
+   Pick-up / Return / Session rows are plain rows here, like the prototype's modal.
+   calendar = an event from shared/calendar.js (calendarEvent) -> adds "Add to calendar" and "Google Calendar" buttons. extraActions = [{ label, className, onClick }] buttons shown before the closing button (for example "Cancel rental"). */
 export function showSuccess({ title, label, ref, lines, note, shot, icon, status, doneLabel, extraActions = [], extraHtml = '', calendar = null }) {
+    const rows = lines || [];
+    const kind = /rental/i.test(`${title} ${label}`) ? 'rental' : 'booking';
+    const isRequest = /request sent/i.test(title);
+    const isEquipment = /equipment/i.test(title);
+    const docLabel = isRequest
+        ? (isEquipment ? 'Equipment request' : `${kind === 'rental' ? 'Rental' : 'Booking'} request`)
+        : (isEquipment ? 'Equipment summary' : `${kind === 'rental' ? 'Rental' : 'Booking'} summary`);
+    const leadText = kind === 'rental' ? 'Present this along with a valid ID when picking up your equipment.' : 'Show this to our staff upon arrival to verify your studio booking.';
     okDlg.innerHTML = `
-    <div class="in ok">
-      <div class="print-head" aria-hidden="true">
-        <img src="${ASSETS}img/logo.png" alt="" width="44" height="44">
-        <div><b>Tower of Dove Music Studio</b><span>${icon === 'receipt' ? 'Receipt' : 'Booking confirmation'} &middot; printed ${esc(new Date().toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila' }))}</span></div>
+    <div class="in ok rc">
+      <div class="rc-hd">
+        <img class="rc-logo" src="${ASSETS}img/logo.png" alt="" width="40" height="40">
+        <div class="rc-who"><b>Tower of Dove Music Studio</b><span class="rc-kind">${esc(docLabel)}</span></div>
       </div>
-      <div class="okic${icon === 'receipt' ? '' : ' okic-check'}" aria-hidden="true">${icon === 'receipt' ? ICON_RECEIPT : ICON_OK}</div>
-      <h2>${esc(title)}</h2>
-      ${status ? `<div style="margin:4px 0">${status}</div>` : ''}
-      <p class="mut">${esc(label)}</p>
-      <div class="okref" id="ok-ref">
-        <span class="okref-code">${esc(ref)}</span>
-        <button type="button" class="okref-copy" id="ok-copy" aria-label="Copy booking code" title="Copy code">${ICON_COPY}<span class="okref-copy-t">Copy</span></button>
+      <div class="rc-tick" aria-hidden="true">${ICON_OK}</div>
+      <h2 class="rc-title">${esc(title)}</h2>
+      ${status ? `<div class="rc-status">${status}</div>` : ''}
+      <p class="rc-rl">${esc(label)}</p>
+      <div class="rc-rb">
+        <strong class="rc-code">${esc(ref)}</strong>
+        <button type="button" class="rc-copy" id="ok-copy" aria-label="Copy reference code" title="Copy code">${ICON_COPY}<span class="rc-copy-t">Copy</span></button>
       </div>
-      <div class="ok-tools">
-        ${calendar ? `<button type="button" class="ok-link" id="ok-calbtn" aria-expanded="false" aria-controls="ok-calmenu">${ICON_CAL}<span>Add to calendar</span>${ICON_CHEV}</button>` : ''}
-        <button type="button" class="ok-link" id="ok-print">${ICON_PRINT}<span>Print receipt</span></button>
+      <div class="rc-links">
+        ${calendar ? `<button type="button" class="rc-lk" id="ok-calbtn" aria-expanded="false" aria-controls="ok-calmenu">${ICON_CAL}<span>Add to calendar</span>${ICON_CHEV}</button>` : ''}
+        <button type="button" class="rc-lk" id="ok-print">${ICON_PRINT}<span>Print summary</span></button>
       </div>
       ${calendar ? `<div class="ok-calmenu" id="ok-calmenu" hidden>
         <a class="ok-calopt" id="ok-gcal" href="${esc(googleCalendarUrl(calendar))}" target="_blank" rel="noopener">Google Calendar</a>
         <button type="button" class="ok-calopt" id="ok-ics">Apple / Outlook (.ics file)</button>
         <p class="ok-cal-note mut">${calendar.pending ? 'Saved as tentative until staff confirm. ' : ''}If you reschedule, add it again and the old entry is replaced.</p>
       </div>` : ''}
-      ${(lines && lines.length) ? `<dl class="dl" style="text-align:left;margin-top:14px">${lines.map(l => `<dt>${esc(l[0])}</dt><dd${l[2] ? ` id="${esc(l[2])}"` : ''}>${esc(l[1])}</dd>`).join('')}</dl>` : ''}
-      ${extraHtml || ''}
-      ${shot ? `<div class="shot"><b>Take a screenshot of this page.</b> ${esc(shot)}</div>` : ''}
-      ${note ? `<p class="mut" style="margin-top:12px">${esc(note)}</p>` : ''}
-      <div class="acts" style="justify-content:center">
-        ${extraActions.map((action, actionIndex) => `<button type="button" class="btn ${esc(action.className || 'line')}" data-extra-action="${actionIndex}">${esc(action.label)}</button>`).join('')}
-        <button type="button" class="btn gold" id="ok-done">${esc(doneLabel || 'Done')}</button>
+      ${rows.length ? `<dl class="rc-dl">${rows.map(l => `<div><dt>${esc(l[0])}</dt><dd${l[2] ? ` id="${esc(l[2])}"` : ''} class="${/^(Equipment )?total$/i.test(l[0]) ? 'tot' : /^paid in full$/i.test(l[1]) ? 'paid' : ''}">${esc(l[1])}</dd></div>`).join('')}</dl>` : ''}
+      ${extraHtml ? `<div class="rc-extra">${extraHtml}</div>` : ''}
+      <div class="rc-note">
+        <p><b>${kind === 'rental' ? 'Rental' : 'Booking'} Reference Only:</b> Take a screenshot of this page or check your email for your confirmation copy. ${leadText}</p>
+        <p class="rc-bir">(Note: This summary is for ${kind} verification only and is not a BIR-registered Official Receipt or Invoice.)</p>
       </div>
+      ${extraActions.length ? `<div class="rc-xacts">${extraActions.map((action, actionIndex) => `<button type="button" class="btn ${esc(action.className || 'line')}" data-extra-action="${actionIndex}">${esc(action.label)}</button>`).join('')}</div>` : ''}
+      <button type="button" class="btn gold rc-done" id="ok-done">${esc(doneLabel || 'Done')}</button>
     </div>`;
     okDlg.querySelectorAll('[data-extra-action]').forEach(actionButton => {
         actionButton.onclick = () => extraActions[Number(actionButton.dataset.extraAction)].onClick();
     });
     $('#ok-done').onclick = () => okDlg.close();
     $('#ok-copy').onclick = async e => {
-        const btn = e.currentTarget, label = btn.querySelector('.okref-copy-t');
+        const btn = e.currentTarget, label = btn.querySelector('.rc-copy-t');
         try {
             await navigator.clipboard.writeText(ref);
             label.textContent = 'Copied';

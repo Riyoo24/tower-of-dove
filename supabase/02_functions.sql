@@ -304,6 +304,7 @@ begin
   select b.booking_ref, b.status, b.start_at, b.end_at, s.name as studio_name, s.description as studio_desc,
          public.booking_total(b.booking_id) as total,
          (select p.status from public.payment p where p.booking_id = b.booking_id order by p.payment_id desc limit 1) as payment_status,
+         public.customer_record_staff(b.approved_by) as handled_by,
          c.number
     into r
   from public.booking b
@@ -317,7 +318,7 @@ begin
   return jsonb_build_object(
     'booking_ref', r.booking_ref, 'status', r.status, 'start_at', r.start_at, 'end_at', r.end_at,
     'studio', r.studio_name, 'studio_description', r.studio_desc,
-    'total', r.total, 'payment_status', r.payment_status);
+    'total', r.total, 'payment_status', r.payment_status, 'handled_by', r.handled_by);
 end $$;
 
 -- OUT-/RA- references return that order; a booking reference returns the
@@ -333,7 +334,8 @@ begin
            'quantity', d.quantity,
            'return_by', case when o.rental_type = 'Outside' then o.return_date else b.end_at end,
            'status', o.status,
-           'rejected_reason', o.rejected_reason
+           'rejected_reason', o.rejected_reason,
+           'handled_by', public.customer_record_staff(o.approved_by)
          ) order by o.rental_order_id, e.name), '[]'::jsonb)
     into result
   from public.rental_order o

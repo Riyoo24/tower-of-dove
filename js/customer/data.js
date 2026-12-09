@@ -174,7 +174,8 @@ function bookingFromRow(r) {
         down: Number(r.down_payment) || 0,
         balanceDue: Number(r.balance_due) || 0,         // still to pay at the studio (the database works it out)
         atStudio: Number(r.balance_paid_amount) || 0,   // balance staff collected at the studio
-        payOpt: Number(r.balance_paid_amount) > 0 ? 'down' : (r.payment_option || '')   // 'down' (50%) or 'full' (100%); the online payment stays a down payment once the balance was collected
+        payOpt: Number(r.balance_paid_amount) > 0 ? 'down' : (r.payment_option || ''),   // 'down' (50%) or 'full' (100%); the online payment stays a down payment once the balance was collected
+        handled_by: r.handled_by || ''
     };
 }
 
@@ -384,6 +385,7 @@ async function loadMyRentalsNow() {
             status: RN_STATUS[r.status] || r.status,
             created: r.created_at,
             reason: r.rejected_reason || '',
+            handled_by: r.handled_by || '',
             // Inspection documentation (outside rentals only)
             issuedAt        : r.issued_at          || null,
             handoverPhotoPath: r.handover_photo_path || null,

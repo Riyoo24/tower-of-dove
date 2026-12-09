@@ -52,14 +52,13 @@
     .pop-toast,
     .na-dock,
     .theme-toggle,
-    .okic::before,
-    .okic::after,
     #ok-done,
     #ok-copy,
     #ok-print,
-    .ok-tools,
+    .rc-links,
+    .rc-xacts,
+    .rc-copy,
     .ok-calmenu,
-    .okref-copy,
     .ok-cal-note,
     [data-extra-action],
     .acts button,
@@ -158,59 +157,21 @@
         padding: 0 !important;
     }
 
-    dialog#okdlg .print-head {
-        display: flex !important;
-        align-items: center;
-        gap: 12px;
-        padding-bottom: 12px;
-        margin-bottom: 16px;
-        border-bottom: 2px solid #111;
-        text-align: left;
-    }
-
-    dialog#okdlg .print-head img {
-        width: 44px;
-        height: 44px;
-        border-radius: 50%;
-    }
-
-    dialog#okdlg .print-head b {
-        display: block;
-        font: 700 17px 'Bricolage Grotesque', Georgia, serif;
-    }
-
-    dialog#okdlg .print-head span {
-        font-size: 12px;
-        color: #444;
-    }
-
-    dialog#okdlg .okic {
-        width: 48px;
-        height: 48px;
-        margin-bottom: 8px;
-    }
-
-    dialog#okdlg .okic svg {
-        stroke-dashoffset: 0 !important;
-    }
-
-    dialog#okdlg .okref {
-        border: 1.5px dashed #111 !important;
-        background: #fff !important;
+    dialog#okdlg .rc-code {
         color: #111 !important;
-        font-size: 26px;
+        font-size: 24px;
         user-select: text;
     }
 
-    dialog#okdlg .dl {
+    dialog#okdlg .rc-dl {
         break-inside: avoid;
     }
 
-    dialog#okdlg .dl dt {
+    dialog#okdlg .rc-dl dt {
         color: #444 !important;
     }
 
-    dialog#okdlg .dl dd {
+    dialog#okdlg .rc-dl dd {
         color: #111 !important;
     }
 

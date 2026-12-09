@@ -1,0 +1,335 @@
+/* =====================================================================
+   receipt.css - the booking / rental confirmation and receipt window (#okdlg)
+   ---------------------------------------------------------------------
+   Markup: showSuccess() in js/customer/ui.js (.in.ok.rc). Layout follows
+   Rental_Receipt_Prototype_v7.html ("On screen" variant): centred studio
+   logo and name, big tick, title, dashed reference box with a copy button,
+   quiet text actions (calendar / print), borderless detail rows, amber
+   note and a full-width Done button. The site is dark-only; print.css
+   switches the tokens to paper colours for printing.
+   Linked after mycards-sticky.css on pages/customer.html.
+   ===================================================================== */
+
+dialog#okdlg {
+    max-width: 426px;
+    border: 1px solid #2C2C33;
+    border-radius: 18px;
+    background: linear-gradient(#1B1B1F, #141417);
+    box-shadow: 0 24px 70px #000C;
+}
+
+.in.ok.rc {
+    padding: 16px 20px 18px;
+    text-align: center;
+}
+
+/* header: studio logo, name and what this page is */
+.rc-hd {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.rc-logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    flex: none;
+}
+
+.rc-who {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.rc-kind {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+/* big tick (or the receipt glyph when re-opening a saved receipt) */
+.rc-tick {
+    width: 38px;
+    height: 38px;
+    margin: 8px auto 4px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 2px solid var(--ok);
+    background: #4ED3A010;
+    color: var(--ok);
+    box-shadow: 0 0 0 5px #4ED3A014, 0 0 20px #4ED3A033;
+}
+
+.rc-tick.doc {
+    border-color: var(--line-strong);
+    background: var(--field);
+    color: var(--mut);
+    box-shadow: none;
+}
+
+.rc-title {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.2;
+}
+
+/* status badges (Pending / Confirmed / Outside / Add-on ...) under the title */
+.rc-status {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+    margin-top: 6px;
+}
+
+/* reference code label + the dashed box with the big mono code and Copy */
+.rc-rl {
+    margin: 6px 0 0;
+    font-size: 11px;
+    color: var(--mut);
+}
+
+.rc-rb {
+    margin: 0 20px;
+    padding: 8px 10px;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    background: #0C0C0E;
+}
+
+.rc-code {
+    display: block;
+    margin-bottom: 6px;
+    font: 700 24px/1.2 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    letter-spacing: .04em;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.rc-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.rc-copy:hover {
+    background: var(--dove);
+}
+
+.rc-copy.done {
+    border-color: var(--ok);
+    color: var(--ok);
+}
+
+/* quiet text actions: calendar and print */
+.rc-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 14px;
+    margin: 8px 0;
+}
+
+.rc-lk {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 4px;
+    border: 0;
+    background: none;
+    color: var(--mut);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.rc-lk:hover {
+    color: var(--ink);
+}
+
+.rc-lk .ok-chev {
+    transition: transform .2s;
+}
+
+.rc-lk[aria-expanded="true"] .ok-chev {
+    transform: rotate(180deg);
+}
+
+.in.ok.rc .ok-calmenu {
+    margin: 8px auto 0;
+    max-width: 320px;
+    text-align: left;
+}
+
+/* detail rows: fixed label column, values left-aligned, no separators */
+.rc-dl {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    gap: 3px 10px;
+    margin: 10px 0 0;
+    text-align: left;
+}
+
+.rc-dl>div {
+    display: contents;
+}
+
+.rc-dl dt,
+.rc-dl dd {
+    margin: 0;
+    padding: 3px 0;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.rc-dl dt {
+    color: var(--mut);
+}
+
+.rc-dl dd {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.rc-dl dd.tot {
+    font-weight: 700;
+}
+
+.rc-dl dd.paid {
+    color: var(--ok);
+}
+
+/* extra blocks (damage fee details, proof of handover photos) */
+.rc-extra {
+    margin-top: 12px;
+    text-align: left;
+}
+
+/* amber note: screenshot reminder, terms and the BIR fine print */
+.rc-note {
+    margin-top: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--warn);
+    border-radius: 9px;
+    background: var(--warn-bg);
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: left;
+}
+
+.rc-note p {
+    margin: 0;
+}
+
+.rc-note p+p {
+    margin-top: 4px;
+}
+
+.rc-note b {
+    color: var(--warn);
+}
+
+.rc-note .rc-fine,
+.rc-note .rc-bir {
+    color: var(--mut);
+}
+
+.rc-note .rc-bir {
+    font-size: 12px;
+    font-style: italic;
+}
+
+/* secondary actions (View ID, Cancel rental, ...) above the closing button */
+.rc-xacts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 12px;
+}
+
+.rc-xacts .btn {
+    margin: 0;
+}
+
+/* the closing button: full-width brand red like the prototype's Done */
+.rc-done {
+    width: 100%;
+    margin-top: 10px;
+    border-radius: 9px;
+    box-shadow: 0 5px 14px #B3202F55;
+}
+
+.rc-done:hover:not(:disabled) {
+    box-shadow: 0 6px 18px #B3202F66;
+}
+
+@media (max-width: 420px) {
+    .in.ok.rc {
+        padding: 16px 16px 18px;
+    }
+
+    .rc-code {
+        font-size: 22px;
+    }
+
+    .rc-dl {
+        grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+        gap: 4px 8px;
+    }
+
+    .rc-dl dt,
+    .rc-dl dd {
+        font-size: 12.5px;
+    }
+}
+
+/* print: paper colours come from print.css tokens; buttons and the copy chip stay off the page */
+@media print {
+    dialog#okdlg .in.rc {
+        padding: 0 !important;
+    }
+
+    dialog#okdlg .rc-links,
+    dialog#okdlg .rc-xacts,
+    dialog#okdlg .rc-copy,
+    dialog#okdlg .ok-calmenu {
+        display: none !important;
+    }
+
+    dialog#okdlg .rc-rb {
+        border: 1.5px dashed #111 !important;
+        background: #fff !important;
+    }
+
+    dialog#okdlg .rc-code,
+    dialog#okdlg .rc-title,
+    dialog#okdlg .rc-who {
+        color: #111 !important;
+    }
+
+    dialog#okdlg .rc-note,
+    dialog#okdlg .rc-dl,
+    dialog#okdlg .rc-extra {
+        break-inside: avoid;
+    }
+}

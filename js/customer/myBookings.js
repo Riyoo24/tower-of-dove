@@ -336,9 +336,7 @@ function showDetails(b) {
             ...okExt.filter(x => x.down > 0).map(x => [x.opt === 'full' ? 'Extension full payment' : 'Extension down payment (50%)', `${peso(x.down)}, Verified`]),
             ...(addPaid > 0 ? [['Equipment added later, paid', peso(addPaid)]] : []),
             ...(atStudio > 0 ? [['Balance paid at the studio', peso(atStudio)]] : []),
-            ['Balance at the studio', balance > 0.005 ? peso(balance) : 'Paid in full'],
-            ['Pick-up', balance > 0.005 ? `Studio ${b.studio}, ${shortDate(b.date)}, ${b.start}. Pay the balance on arrival`
-                : `Studio ${b.studio}, ${shortDate(b.date)}, ${b.start}. Nothing left to pay`]
+            ['Balance at the studio', balance > 0.005 ? peso(balance) : 'Paid in full']
         ] : []),
         ...(addonOwed > 0.005 ? [
             ['Equipment added later, paid', peso(addPaid)],
@@ -351,8 +349,10 @@ function showDetails(b) {
         lines.push(['Reason for rejection', b.reason || 'No reason was given. Please contact the studio.']);
     if (b.created)
         lines.push(['Booked on', stampLabel(b.created)]);
+    if (b.handled_by)
+        lines.push(['Handled by', b.handled_by]);
     showSuccess({
-        title: 'Booking receipt',
+        title: 'Booking Summary',
         label: 'Reference code',
         ref: b.ref,
         lines,
