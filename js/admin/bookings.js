@@ -5,7 +5,7 @@
    ===================================================================== */
 
 import { state } from './state.js';
-import { BK, EXT, PAY, RL, refresh } from './data.js';
+import { BK, EXT, PAY, RL, WHY, refresh } from './data.js';
 import {
     ACT,
     CONFIRM,
@@ -717,7 +717,7 @@ ACT['bk-det'] = ref => {
     <dt>Source</dt><dd>${esc(b.source)}</dd></dl>
     <h3>Amount</h3>${amount}
     <h3>${down > 0 ? (col > 0 ? 'Fully paid' : full ? 'Full payment' : 'Down payment') : 'Payment'}</h3>${payBlock(pay, down > 0 ? down : grand)}
-    ${b.status === 'Rejected' ? `<h3>Reason for rejection</h3><div class="alert">${esc(b.rejected_reason || 'No reason was recorded.')}</div>` : ''}
+    ${b.status === 'Rejected' ? `<h3>Reason for rejection</h3><div class="alert">${esc(b.rejected_reason || 'No reason was recorded.')}</div>` : b.status === 'Cancelled' ? `<h3>Reason for cancellation</h3><div class="alert">${esc(WHY.get('b:' + b.booking_ref) || 'No reason was recorded.')}</div>` : ''}
     ${bookingTrail(b, pay)}
     <div class="acts"><button class="btn line" data-close>Close</button></div></div>`);
     loadGcashShots(dlg);

@@ -4,7 +4,7 @@
    ===================================================================== */
 
 import { addonPaidOf, balanceOf, closeOverlays, doneLabel, findBk, startLabel } from './bookings.js';
-import { EXT, PAY, RL, SHORT, refresh } from './data.js';
+import { EXT, PAY, RL, SHORT, WHY, refresh } from './data.js';
 import {
     ACT,
     bkStatus,
@@ -199,7 +199,7 @@ export const payBlock = (p, fallbackAmount) => p
     ? `<dl class="dl"><dt>Method</dt><dd>${esc(p.method)}</dd><dt>Amount</dt><dd><b>${money(p.amount)}</b></dd>
       ${p.method === 'GCash' ? `<dt>GCash reference</dt><dd><b style="letter-spacing:.04em">${esc(p.gcash_reference || '')}</b></dd>${p.gcash_reference ? `<dt>GCash screenshot</dt><dd><div class="v-shot" data-ref="${esc(p.gcash_reference)}" data-amount="${esc(money(p.amount))}"><span class="mut">Loading...</span></div></dd>` : ''}` : '<dt>Paid</dt><dd>Cash at the studio</dd>'}
       ${num(p.balance_paid_amount) > 0 ? `<dt>Balance collected</dt><dd><b>${money(p.balance_paid_amount)}</b> (${esc(p.balance_paid_method || 'Cash')}${p.balance_paid_at ? ', ' + stampLabel(p.balance_paid_at) : ''})</dd><dt>Total paid</dt><dd><b>${money(num(p.amount) + num(p.balance_paid_amount))}</b> <span class="mut">fully paid</span></dd>` : ''}
-      <dt>Status</dt><dd>${badge(p.status)}</dd><dt>Sent</dt><dd>${p.created_at ? stampLabel(p.created_at) : '-'}</dd></dl>`
+      <dt>Status</dt><dd>${badge(p.status)}</dd><dt>Sent</dt><dd>${p.created_at ? stampLabel(p.created_at) : '-'}</dd>${p.status === 'Rejected' && WHY.get('p:' + p.payment_id) ? `<dt>Reason</dt><dd>${esc(WHY.get('p:' + p.payment_id))}</dd>` : ''}</dl>`
     : `<p class="mut">No payment record for this transaction. Amount: <b>${money(fallbackAmount)}</b>.</p>`;
 
 /* ---- a studio booking (with any add-on equipment paid together) ---- */
@@ -240,6 +240,8 @@ function drawBookingTx(tx) {
 
     if (b.status === 'Rejected')
         body += `<h3>Reason for rejection</h3><div class="alert">${esc(b.rejected_reason || 'No reason was recorded.')}</div>`;
+    else if (b.status === 'Cancelled')
+        body += `<h3>Reason for cancellation</h3><div class="alert">${esc(WHY.get('b:' + b.booking_ref) || 'No reason was recorded.')}</div>`;
 
     body += bookingTrail(b, pay);
 
@@ -350,7 +352,7 @@ async function drawRentalTx(tx) {
       ${out ? `<dt>Pick-up</dt><dd>${l0.pickup_date ? shortDate(dOf(l0.pickup_date)) + ', ' + tOf(l0.pickup_date) : '-'}</dd><dt>Return by</dt><dd>${l0.return_date ? shortDate(dOf(l0.return_date)) + ', ' + tOf(l0.return_date) : '-'}</dd>
             <dt>Overdue after</dt><dd>${dueLabel(l0)} <span class="mut">(the return time, or 8 hours after pick-up if later, never past 10 PM closing)</span></dd><dt>Length</dt><dd>${Math.round(num(l0.rental_hours) * 100) / 100} hours scheduled, billed as ${hrs}</dd>`
             : `<dt>Booking</dt><dd>${esc(g.booking || '-')}</dd>`}
-      ${g.reason ? `<dt>Reason</dt><dd>${esc(g.reason)}</dd>` : ''}</dl>
+      ${g.status === 'Cancelled' ? `<dt>Cancelled because</dt><dd>${esc(WHY.get('r:' + g.ref) || 'No reason was recorded.')}</dd>` : g.reason ? `<dt>Reason</dt><dd>${esc(g.reason)}</dd>` : ''}</dl>
     <h3>Items (${sum(g.lines.map(l => l.quantity))})</h3>
     <div class="dr-items">${g.lines.map(l => `<div class="dr-item"><div><b>${esc(l.equipment_name)}</b><div class="mut">${l.quantity} x ${money(l.unit_price_at_request)}${out ? ' per 8 hours' : ''} ${dueB(l).includes('>-<') ? '' : dueB(l)}</div>
       ${g.status === 'Active' && !l.line_returned_at ? `<div style="margin-top:6px">${btn('rn-retline', g.ref + ':' + l.equipment_id, 'Return this item', 1)}</div>` : l.line_returned_at ? '<div class="mut">Returned</div>' : ''}</div>
@@ -525,7 +527,7 @@ ACT['v-rn-no'] = async ref => {
         pay = PAY.find(p => p.reference === ref),
         reason = pickedReason();
     if (pay && pay.status === 'Pending'
-        && !(await run(sb.from('payment').update({ status: 'Rejected' }).eq('payment_id', pay.payment_id))))
+        && !(await run(sb.from('payment').update({ status: 'Rejected', rejected_reason: reason }).eq('payment_id', pay.payment_id))))
         return;
     if (g && g.status === 'Pending')
         return setRental(ref, 'Rejected', reason);

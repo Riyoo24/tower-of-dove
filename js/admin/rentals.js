@@ -51,6 +51,16 @@ const rnOrder = (a, b) => {
     return ca ? -diff : diff;
 };
 
+/* Pick-up and return time shown in the table, so staff need not open Details.
+   Outside rental: its own pick-up / return time. Add-on: the session start / end of the booking it belongs to. */
+const whenCell = ts => ts ? `<span style="white-space:nowrap">${esc(shortDate(dOf(ts)) + ', ' + tOf(ts))}</span>` : '<span class="mut">-</span>';
+const rnWhen = g => {
+    const l = g.lines[0], b = g.type === 'Add-on' && g.booking ? findBk(g.booking) : null;
+    return g.type === 'Add-on'
+        ? [whenCell(b && b.start_at), whenCell(b && b.end_at)]
+        : [whenCell(l.pickup_date), whenCell(l.return_date || l.due_at)];
+};
+
 export const TYB = {
     'Add-on': '<span class="b addon">Add-on</span>',
     'Outside': '<span class="b out">Outside</span>'
@@ -370,12 +380,13 @@ export function renderRentals() {
     if (rf === 'Overdue')
         list.sort((a, b) => Math.max(...b.lines.map(overdueHours)) - Math.max(...a.lines.map(overdueHours)));
     const cnt = f => f === 'Overdue' ? ' (' + gs.filter(g => gMatch(g, 'Overdue')).length + ')' : f === 'Pending' ? ' (' + gs.filter(g => g.status === 'Pending').length + ')' : '';
-    const head = ['Order', 'Customer', 'Items', 'Rent type', 'Status', 'Actions'];
+    const head = ['Order', 'Customer', 'Items', 'Rent type', 'Pick-up', 'Return', 'Status', 'Actions'];
     const cells = g => [
         `<span ${rowMark(g.ref)}>${esc(g.type === 'Add-on' ? (g.booking || g.ref) : g.ref)}</span>`,   // plain text (open it from Actions); the mark lets the Payments tab's links find this row
         esc(g.customer) + repFlag(g.customerId, 'rental'),
         g.lines.length === 1 ? esc(g.lines[0].equipment_name) + ' x' + g.lines[0].quantity : g.lines.length + ' items',
         TYB[g.type],
+        ...rnWhen(g),
         rnBadge(g),
         rnActions(g)
     ];

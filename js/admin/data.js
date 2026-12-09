@@ -41,7 +41,8 @@ export let BK = [],
     CHK = [],   // check-ins: { booking_ref, checked_in_at, by_name }, when the customer arrived (needs 87_booking_check_in.sql)
     RREL = [],  // release time of every confirmed OUTSIDE rental that still owes a balance: { rental_ref, release_at, hold_count, hold_note } (needs 111_rental_no_show.sql)
     REVT = [],  // rental events for the History: holds, check-ins and no-show releases (needs 111_rental_no_show.sql)
-    RCHK = [];  // rental check-ins: { rental_ref, checked_in_at, by_name }, when the customer arrived (needs 111_rental_no_show.sql)
+    RCHK = [],  // rental check-ins: { rental_ref, checked_in_at, by_name }, when the customer arrived (needs 111_rental_no_show.sql)
+    WHY = new Map();   // reasons for the Details window: 'p:<payment_id>' = payment rejected reason (needs 114_rejection_reasons.sql), 'b:<ref>' / 'r:<ref>' = booking / rental cancelled reason (no-show text included)
 
 /* true once 87_booking_check_in.sql has been run (the Check in buttons only show then) */
 export let CHK_OK = false;
@@ -91,7 +92,11 @@ async function loadAll(poll) {
         // no-show release of outside rentals (111_rental_no_show.sql): if it has not been run yet, carry on without it (and hide the rental Check in / Hold / Release choices)
         sb.rpc('staff_rental_release_times').then(r => r.error ? { data: [], error: null } : r),
         sb.from('rental_event').select('event_id,rental_order_id,at,action,note,by_name').order('at', { ascending: false }).limit(LIMIT.rentals).then(r => r.error ? { data: [], error: null } : r),
-        sb.rpc('staff_rental_check_in_times').then(r => r.error ? { data: [], error: null, missing: true } : r)
+        sb.rpc('staff_rental_check_in_times').then(r => r.error ? { data: [], error: null, missing: true } : r),
+        // why a payment was rejected / a booking or rental was cancelled: if 114_rejection_reasons.sql (or 111) has not been run yet, carry on without them
+        sb.from('payment').select('payment_id,rejected_reason').eq('status', 'Rejected').not('rejected_reason', 'is', null).limit(LIMIT.payments).then(r => r.error ? { data: [], error: null } : r),
+        sb.from('booking').select('booking_ref,cancelled_reason').not('cancelled_reason', 'is', null).limit(LIMIT.bookings).then(r => r.error ? { data: [], error: null } : r),
+        sb.from('rental_order').select('rental_ref,cancelled_reason').not('cancelled_reason', 'is', null).limit(LIMIT.rentals).then(r => r.error ? { data: [], error: null } : r)
     ]);
     const bad = res.find(r => r.error);
     if (bad) {
@@ -122,6 +127,11 @@ async function loadAll(poll) {
     RCHK = res[25].data || [];
     RCHK_OK = !res[25].missing;
     PHO = res[22].data || [];
+    WHY = new Map([
+        ...(res[26].data || []).map(x => ['p:' + x.payment_id, x.rejected_reason]),
+        ...(res[27].data || []).map(x => ['b:' + x.booking_ref, x.cancelled_reason]),
+        ...(res[28].data || []).map(x => ['r:' + x.rental_ref, x.cancelled_reason])
+    ]);
     STU.sort((a, b) => (a.sort_order ?? a.studio_id) - (b.sort_order ?? b.studio_id) || a.studio_id - b.studio_id);   // the owner's order
     REP = REP || [];
     SHORT = SHORT || [];

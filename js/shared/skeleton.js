@@ -313,7 +313,7 @@
     function arn() {
         return adm(gselects([190], 'margin-bottom:10px;justify-content:flex-start')
             + gtabs(['All', 'Pending', 'To issue', 'In Use', 'Due today', 'Overdue', 'Returned', 'Rejected'])
-            + '<div class="card" aria-hidden="true">' + gtable([['Order', 78], ['Customer', 110], ['Items', 96], ['Rent type', 76], ['Status', 'badge'], ['Actions', 'btn:Actions &#9662;']],
+            + '<div class="card" aria-hidden="true">' + gtable([['Order', 78], ['Customer', 110], ['Items', 96], ['Rent type', 76], ['Pick-up', 80], ['Return', 80], ['Status', 'badge'], ['Actions', 'btn:Actions &#9662;']],
                 { rows: 5, open: 'In use and upcoming', closed: 'Past and closed' }) + '</div>', 'Loading rentals');
     }
     /* ---- Payments (#apy is the card): three dropdowns, status tabs, grouped table ---- */
