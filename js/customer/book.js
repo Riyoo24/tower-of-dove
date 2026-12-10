@@ -345,7 +345,7 @@ function renderCalendar() {
         const isSel = ds === state.selDate;
         const draw = isSel && lastDay !== null && lastDay !== state.selDate ? ' draw' : '';
         const border = isSel ? CAL_BORDER : '';
-        html += `<button type="button" class="cd ${cls}${draw}" data-d="${ds}" aria-pressed="${isSel}"${ds === todayDs ? ' aria-current="date"' : ''} aria-label="${esc(longDate(ds))}${n ? ', ' + n + ' hours taken' : ''}" ${ds < first || ds > last || closed ? 'disabled' : ''}>${border}${d}<i>${n ? n + 'h' : ''}</i></button>`;
+        html += `<button type="button" class="cd ${cls}${draw}" data-d="${ds}" aria-pressed="${isSel}"${ds === todayDs ? ' aria-current="date"' : ''} aria-label="${esc(longDate(ds))}${n ? ', ' + n + ' hours taken' : ''}" ${ds < first || ds > last || closed ? 'disabled' : ''}>${border}${d}<i></i></button>`;
     }
     $('#cal').innerHTML = html;
     lastDay = state.selDate;

@@ -75,40 +75,37 @@
 }
 
 .cd i {
-    font-size: 11px;
-    font-weight: 500;
+    /* the "2h" text stays in the markup for screen readers (see the aria-label); a booked day shows a dot instead */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 8px;
+    margin-top: 3px;
+    font-size: 0;
     font-style: normal;
-    min-height: 14px;
 }
 
-.cd.part {
-    background: var(--occ-bg);
-    color: var(--occ-fg);
-    border-color: #f2c36b33;
+/* a day with bookings: just a small dot under the date, the cell itself stays plain */
+.cd.part i::before,
+.cd.full i::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
 }
 
-.cd.full {
-    background: var(--bad-bg);
-    color: var(--bad);
-    border-color: #ff7a8533;
+.cd.part i::before {
+    background: var(--occ-fg);
+}
+
+.cd.full i::before {
+    background: var(--bad);
 }
 
 .cd.sel {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
     box-shadow: 0 0 14px #e23b4e55;
-}
-
-/* a selected day keeps its red / shaded background so a fully booked day is still obvious */
-.cd.full.sel {
-    background: var(--bad-bg);
-    color: var(--bad);
-    border-color: var(--bad);
-}
-
-.cd.part.sel {
-    background: var(--occ-bg);
-    color: var(--occ-fg);
 }
 
 .cd:disabled {
@@ -143,6 +140,16 @@
 
 .cal-legend .lg-sel {
     border-color: var(--accent);
+}
+
+/* the booked-day keys are dots, like the ones under the dates */
+.cal-legend .lg-part,
+.cal-legend .lg-full {
+    width: 8px;
+    height: 8px;
+    margin: 0 2px;
+    border: 0;
+    border-radius: 50%;
 }
 
 .cal-legend .lg-part {
@@ -1887,7 +1894,7 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
 .bk-panel.tight .cd{min-height:44px;padding:5px 0 3px}
 .bk-panel.tight .cal-legend{margin-top:12px}
 .bk-panel.tighter .cd{min-height:38px;padding:0}
-.bk-panel.tighter .cd i{display:none}
+.bk-panel.tighter .cd i{height:6px;margin-top:2px}
 .bk-panel.tighter .cal{gap:5px}
 .sel-head{display:flex;align-items:center;justify-content:space-between}
 .sel-head .linkbtn{margin-right:-2px}
@@ -1913,7 +1920,7 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
 .bk-panel .cal{gap:10px 8px}
 .bk-panel .cal>small{padding:0 0 6px;font-size:12px}
 .bk-panel .cd{min-height:60px;padding:10px 0 8px;gap:3px;border-radius:12px;font-size:16px}
-.bk-panel .cd i{font-size:11px;min-height:14px}
+.bk-panel .cd i{font-size:0;min-height:0}   /* the dot under a booked date (no hours text) */
 .bk-panel .cal-legend{gap:8px 20px;margin:22px 0 0}
 .bk-sel .cal-date{margin-bottom:2px}
 .bk-panel .hr-grid{margin-top:2px}
@@ -1990,7 +1997,6 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
 
   .bk-panel .cal{gap:6px 5px}
   .bk-panel .cd{aspect-ratio:1/1;min-height:0;padding:0;gap:1px;font-size:15px;border-radius:11px}
-  .bk-panel .cd i{font-size:10px;min-height:12px}
   .bk-panel .quick{display:flex;overflow-x:auto;margin:14px -14px;padding:2px 14px;scroll-padding:0 14px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
   .bk-panel .qchip{flex:none;border-radius:999px}
   .round{width:40px;height:40px;margin-top:-20px}
@@ -2008,7 +2014,6 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
   .snap{padding:14px}
   .bk-panel .cal{gap:5px 4px}
   .bk-panel .cd{font-size:14px;border-radius:9px}
-  .bk-panel .cd i{font-size:9.5px}
   .hr-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){.stage .sl,.sum,.rt-img img{transition:none}.stage .sl{transform:none}.fx,.fx.fx-pre,.bk-panel button.hr.fx{transition:opacity .2s}.fx.fx-pre{transform:none}}
@@ -2229,12 +2234,6 @@ body[data-active="contact"] #home > :not(#contact):not(.foot) {
         border-radius: 12px;
         -webkit-tap-highlight-color: transparent;
         touch-action: manipulation;
-    }
-
-    .bk-panel .cd i {
-        min-height: 12px;
-        font-size: 10px;
-        font-weight: 600;
     }
 
     /* days that cannot be booked fall back so the open days stand out */

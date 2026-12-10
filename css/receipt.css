@@ -271,12 +271,12 @@ dialog#okdlg {
 .rc-acts .btn {
     flex: 1 1 0;
     min-width: 0;
-    min-height: 56px;
+    min-height: 38px;
     margin: 0;
-    padding: 10px 12px;
+    padding: 6px 8px;
     border-radius: 9px;
-    font-size: 15px;
-    line-height: 1.25;
+    font-size: 13.5px;
+    line-height: 1.2;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -328,9 +328,9 @@ dialog#okdlg {
 .rc-done {
     width: 100%;
     margin-top: 10px;
-    padding: 12px 18px;
+    padding: 9px 18px;
     border-radius: 9px;
-    font-size: 15px;
+    font-size: 14px;
     box-shadow: 0 5px 14px #B3202F55;
 }
 
