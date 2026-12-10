@@ -264,10 +264,14 @@ export function rentalOrders() {
                 when: r.when,
                 ret: r.ret,
                 reason: r.reason,
+                handled_by: '',
                 lines: []
             });
         }
-        map.get(r.rentalRef).lines.push(r);
+        const order = map.get(r.rentalRef);
+        if (!order.handled_by && r.handled_by)
+            order.handled_by = r.handled_by;   // the staff member who handled the order (shown on the receipt)
+        order.lines.push(r);
     });
     const now = Date.now();
     // an order that is in use but past its return time shows as Overdue instead of In Use
