@@ -30,6 +30,7 @@ import { $, $$, badge, esc, pl, toast } from '../shared/utils.js';
 
 let eqLow = false;   // 'Low stock' filter on
 let eqNew = false;   // 'Newest added' on: newest equipment first (highest id)
+let eqScope = null;  // { mode, id, label } set when an Inventory report card or chart opens Equipment
 const eqCats = new Set();   // categories ticked in the Equipment list (empty = all categories)
 
 const eqThumb = c => c.image ? `<div class="eqthumb has"><img src="${esc(c.image)}" alt="${esc(c.name)}" width="52" height="52" loading="lazy" decoding="async"></div>` : `<div class="eqthumb" role="img" aria-label="No image yet">${PHICON}</div>`;
@@ -221,23 +222,54 @@ function fitTable() {
 window.addEventListener('resize', fitTable);
 new ResizeObserver(fitTable).observe($('#a-eqp'));   // also runs when the Equipment tab is shown
 
-/* Used by the Reports cards: show the Equipment tab, all items or only the low-stock ones (every other filter is cleared) */
-export function setEquipmentFilter(low) {
-    eqLow = !!low;
+/* Used by the Reports cards & charts: show the Equipment tab filtered to a stock state, category or single item */
+export function setEquipmentFilter(spec) {
+    eqLow = spec === true || spec === 'low';
     eqNew = false;
     eqCats.clear();
+    eqScope = null;
+    if (typeof spec === 'string') {
+        if (spec === 'avail')
+            eqScope = { mode: 'avail', label: 'Items with stock available' };
+        else if (spec === 'inuse')
+            eqScope = { mode: 'inuse', label: 'Items currently in use' };
+        else if (spec === 'oos')
+            eqScope = { mode: 'oos', label: 'Items out of service' };
+        else if (spec.startsWith('cat:')) {
+            const name = spec.slice(4);
+            if (CATS.some(x => x.category_name === name))
+                eqCats.add(name);
+            else
+                eqScope = { mode: 'other-cat', label: name + ' stock' };
+        } else if (spec.startsWith('item:')) {
+            const id = +spec.slice(5), it = STK.find(x => x.equipment_id === id);
+            eqScope = { mode: 'item', id, label: it ? it.name : 'Selected item' };
+        }
+    }
     renderEquipmentTab();
 }
 
 export function renderEquipmentTab() {
     $('#eq-add').style.display = OWNER ? '' : 'none';   // staff only view, search and filter
     renderFilterBtn();
-    const list = STK.filter(c => (!eqCats.size || eqCats.has(c.category_name))
+    const inScope = c => !eqScope || (
+        eqScope.mode === 'avail' ? c.available > 0
+            : eqScope.mode === 'inuse' ? c.in_use > 0
+                : eqScope.mode === 'oos' ? oosOf(c) > 0
+                    : eqScope.mode === 'item' ? c.equipment_id === eqScope.id
+                        : eqScope.mode === 'other-cat' ? !c.category_name
+                            : true
+    );
+    const list = STK.filter(c => inScope(c)
+        && (!eqCats.size || eqCats.has(c.category_name))
         && (!eqLow || c.stock_status === 'Low' || c.stock_status === 'In Use' || c.stock_status === 'Out of Stock'));
     list.sort(eqNew ? (a, b) => b.equipment_id - a.equipment_id   // newest added first
         : byOrder);                                              // the arrangement customers see
-    const canDrag = OWNER && SORT_OK && !eqNew;
-    $('#aeq').innerHTML = '<div class="alert warn eq-short" id="eq-short" role="alert" hidden></div>' + tbl([
+    const canDrag = OWNER && SORT_OK && !eqNew && !eqScope;
+    const scope = eqScope
+        ? `<div class="scope" role="status"><span>From Reports: ${esc(eqScope.label)}</span>${btn('eq-scope-clear', '', 'Show all equipment', 1)}</div>`
+        : '';
+    $('#aeq').innerHTML = scope + '<div class="alert warn eq-short" id="eq-short" role="alert" hidden></div>' + tbl([
         'Equipment',
         'Category',
         'Owned',
@@ -369,7 +401,15 @@ const reopenFilters = id => setTimeout(() => {
     [...$$('.actmenu [data-act="eq-filter"]')].find(b => b.dataset.id === id)?.focus();
 });
 
+ACT['eq-scope-clear'] = () => {
+    eqScope = null;
+    eqLow = eqNew = false;
+    eqCats.clear();
+    renderEquipmentTab();
+};
+
 ACT['eq-filter'] = id => {
+    eqScope = null;
     if (id === 'low')
         eqLow = !eqLow;
     else if (id === 'new')

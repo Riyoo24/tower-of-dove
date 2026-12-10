@@ -206,12 +206,6 @@
         box-shadow: none;
     }
 
-    /* ---------- reports: the two pill lines sit closer together ---------- */
-    #rp-p,
-    #rp-t {
-        margin-bottom: 8px !important;
-    }
-
     /* ---------- audit log: the fields open under one Filters button ---------- */
     #a-audit .al-bar {
         display: flex;

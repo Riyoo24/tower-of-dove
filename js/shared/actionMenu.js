@@ -89,10 +89,11 @@ export function openActionMenu(btn, items, onPick, opts = {}) {
         return;
     pick = onPick;
     menuEl.innerHTML = items.map(it => it.disabled
-        ? `<button type="button" role="menuitem" disabled>${it.label}</button>`
+        ? `<button type="button" role="menuitem"${it.cls ? ` class="${it.cls}"` : ''} disabled>${it.label}</button>`
         : it.locked
             ? `<button type="button" role="menuitem" class="is-locked" aria-disabled="true" data-act="${attr(it.act)}" data-ftip="${attr(it.tip || '')}">${it.label}</button>`
         : `<button type="button" role="menuitem" data-act="${it.act}"${it.id !== undefined ? ` data-id="${String(it.id).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]))}"` : ''}${it.danger ? ' class="danger"' : ''}>${it.label}</button>`).join('');
+    menuEl.style.minWidth = opts.minWidth ? `${opts.minWidth}px` : '';
     menuEl.hidden = false;
     menuBtn = btn;
     menuOpts = opts;
@@ -103,7 +104,8 @@ export function openActionMenu(btn, items, onPick, opts = {}) {
         if (!btn.isConnected)
             closeActionMenu();
     }, 500);
-    const first = menuEl.querySelector('button:not([disabled])');
+    const checked = menuEl.querySelector('button:not([disabled]) .eq-ck:not(:empty)');
+    const first = (checked && checked.closest('button')) || menuEl.querySelector('button:not([disabled])');
     if (first)
         first.focus();
 }

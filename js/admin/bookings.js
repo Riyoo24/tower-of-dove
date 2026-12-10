@@ -5,7 +5,7 @@
    ===================================================================== */
 
 import { state } from './state.js';
-import { BK, EXT, PAY, RL, WHY, refresh } from './data.js';
+import { BK, EXT, PAY, RL, STU, WHY, refresh } from './data.js';
 import {
     ACT,
     CONFIRM,
@@ -107,7 +107,8 @@ export function renderBookings() {
         (!q || `${b.booking_ref} ${b.customer_name} ${b.customer_number || ''}`.toLowerCase().includes(q)) &&
         (!sid || String(b.studio_id) === sid)
         && (!d || dOf(b.start_at) === d)
-        && (!src || b.source === src))
+        && (!src || (b.source || 'Unknown') === src)
+        && (!state.bkSrc || (b.source || 'Unknown') === state.bkSrc))
         .sort(bkOrder);
     const ci = checkInReady();   // the Arrived column needs 87_booking_check_in.sql
     const head = ['Reference', 'Customer', 'Studio', 'Date', 'Time', 'Duration', ...(ci ? ['Arrived'] : []), 'Status', 'Payment', 'Actions'];
@@ -154,8 +155,10 @@ export function renderBookings() {
     } else
         table = tbl(head, rows.map(cells), 'bk-tbl', empty);   // a status tab is picked on purpose: show all of its rows
     // a Reports card opened this list: say which period and statuses it shows, with a way back to everything
-    const scope = state.bkRange || state.bkSet
-        ? `<div class="scope" role="status"><span>From Reports: ${esc((state.bkSet || [state.bkF]).join(' + '))} bookings${state.bkRange ? ', ' + (state.bkRange[0] === state.bkRange[1] ? shortDate(state.bkRange[0]) : shortDate(state.bkRange[0]) + ' to ' + shortDate(state.bkRange[1])) : ''}</span>${btn('bk-clear', '', 'Show all bookings', 1)}</div>`
+    const stName = sid && (STU.find(s => String(s.studio_id) === String(sid)) || {}).name;
+    const scopeWho = [stName, state.bkSrc || src].filter(Boolean).join(' \u00b7 ');
+    const scope = state.bkRange || state.bkSet || state.bkSrc
+        ? `<div class="scope" role="status"><span>From Reports: ${scopeWho ? esc(scopeWho) + ' \u00b7 ' : ''}${esc((state.bkSet || [state.bkF]).join(' + '))} bookings${state.bkRange ? ', ' + (state.bkRange[0] === state.bkRange[1] ? shortDate(state.bkRange[0]) : shortDate(state.bkRange[0]) + ' to ' + shortDate(state.bkRange[1])) : ''}</span>${btn('bk-clear', '', 'Show all bookings', 1)}</div>`
         : '';
     $('#abk').innerHTML = scope + tabsHtml(BK_TABS, state.bkSet ? '' : state.bkF, 'bf') + table;
 }
@@ -176,22 +179,28 @@ $('#abk').addEventListener('click', e => {
     }
 });
 
-['#bk-q', '#bk-s', '#bk-d', '#bk-src'].forEach(s => $(s).addEventListener('input', renderBookings));
+['#bk-q', '#bk-s', '#bk-d', '#bk-src'].forEach(s => $(s).addEventListener('input', e => {
+    if (e.target.id === 'bk-src')
+        state.bkSrc = null;
+    renderBookings();
+}));
 
 /* Used by the Overview cards: show the Bookings tab with this status tab and optional date,
    clearing the search box, studio and source filters so the list matches the card's number.
    openPast = also open the "Past and closed" group (the Total bookings card counts every booking).
-   scope (Reports cards): { range: [from, to], set: [statuses counted together] }. Both are dropped by the next call without them. */
+   scope (Reports cards): { range: [from, to], set: [statuses counted together], studio, source }. */
 export function setBookingFilter(status, date, openPast, scope = {}) {
     ACT['bk-clear'] = () => setBookingFilter('All');   // "Clear filters" in the empty state
     state.bkF = BK_TABS.includes(status) ? status : 'All';
     state.bkRange = scope.range || null;
     state.bkSet = scope.set || null;
-    if (openPast || scope.range)
+    const knownSrc = scope.source === 'Online' || scope.source === 'Onsite';
+    state.bkSrc = scope.source && !knownSrc ? scope.source : null;
+    if (openPast || scope.range || scope.studio || scope.source)
         state.pastOpen.bk = true;
     $('#bk-q').value = '';
-    $('#bk-s').value = '';
-    $('#bk-src').value = '';
+    $('#bk-s').value = scope.studio ? String(scope.studio) : '';
+    $('#bk-src').value = knownSrc ? scope.source : '';
     $('#bk-d').value = date || '';
     renderBookings();
 }
@@ -201,7 +210,7 @@ export function setBookingFilter(status, date, openPast, scope = {}) {
 export function revealBooking(ref) {
     const b = findBk(ref);
     state.bkF = 'All';
-    state.bkRange = state.bkSet = null;
+    state.bkRange = state.bkSet = state.bkSrc = null;
     ['#bk-q', '#bk-s', '#bk-d', '#bk-src'].forEach(s => { $(s).value = ''; });
     if (b && isClosedBk(b))
         state.pastOpen.bk = true;

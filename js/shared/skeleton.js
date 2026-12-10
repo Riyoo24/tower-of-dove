@@ -334,10 +334,16 @@
             : [['Name', 104], ['Role', 90], ['Status', 44]];
         return adm(gtable(cols, { rows: 3 }), 'Loading staff accounts');
     }
-    /* ---- Reports: Period tabs, Report tabs, title card, four number cards, trend chart, two ring panels (Analytics, the first report) ---- */
-    function rpTabs(lbl, list) {
-        return '<span class="mut sk-ln" style="align-self:center;margin-right:4px;width:' + (lbl.length * 8) + 'px" aria-hidden="true">&#8203;<i class="sk-b" style="width:100%"></i></span>'
-            + list.map(function (t) { return '<button type="button" tabindex="-1" class="sk-g" aria-hidden="true">' + t + '</button>'; }).join('');
+    /* ---- Reports: filter bar, title card, four number cards, trend chart, two ring panels (Analytics, the first report) ---- */
+    function rfBar() {
+        var f = function (w, body) {
+            return '<div class="rf-f"><span class="mut sk-ln" style="width:' + w + 'px">&#8203;<i class="sk-b" style="width:100%"></i></span>' + body + '</div>';
+        };
+        return '<div class="sk-q sk-adm" aria-hidden="true">'
+            + f(42, '<span class="btn line rf-btn sk-g">Analytics</span>')
+            + f(40, '<span class="btn line rf-btn sk-g">Month</span>')
+            + f(36, '<div class="rf-step"><span class="btn line rf-arr sk-g">&lsaquo;</span><span class="rf-rng sk-ln" style="display:inline-block">&#8203;<i class="sk-b" style="width:76%;margin:0 auto"></i></span><span class="btn line rf-arr sk-g">&rsaquo;</span></div>')
+            + '</div>';
     }
     function rpHead() {
         return '<div class="card sk-rphead" style="margin-bottom:16px" aria-hidden="true"><div class="row" style="align-items:flex-start;gap:12px;flex-wrap:wrap"><div style="min-width:0;flex:1 1 320px">'
@@ -409,8 +415,7 @@
         ['#stf', stf],
         ['#cal', acal],
         ['#aud', function () { return auditBox(25); }],
-        ['#rp-p', function () { return adm(rpTabs('Period', ['Today', 'Week', 'Month', 'Custom range']), 'Loading').replace('class="sk sk-adm"', 'class="sk-q sk-adm"'); }, true],   // Reports: the "Period" tabs
-        ['#rp-t', function () { return adm(rpTabs('Report', ['Analytics', 'Booking', 'Sales', 'Rental', 'Customer', 'Inventory', 'Returns']), 'Loading').replace('class="sk sk-adm"', 'class="sk-q sk-adm"'); }, true],   // Reports: the "Report" tabs
+        ['#rf', rfBar, true],   // Reports: the Report / Period / Dates filter bar
         ['#rp', rp],
         // customer
         ['#cs', function () { return many(4, roomTab); }],            // the four room tabs of Book a studio

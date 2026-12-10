@@ -4,7 +4,7 @@
    ===================================================================== */
 
 import { afterAction, balanceOf, closeOverlays, findBk, startLabel } from './bookings.js';
-import { PAY, RL, refresh } from './data.js';
+import { PAY, RL, STK, refresh } from './data.js';
 import { state } from './state.js';
 import { ACT, CONFIRM, askConfirm, btn, dOf, dayDiff, emptyState, mailNoteOf, money, notifyDamagePaid, notifyLateFeePaid, notifyReplacement, num, rnStatus, run, stampLabel, tOf, tbl, tblGrouped } from './helpers.js';
 import { bindCollect, collectBox, dmgError, dmgOf, dmgOwed, dmgStatus } from './damage.js';
@@ -343,11 +343,12 @@ document.addEventListener('click', e => {
 let rsrc = '';
 
 /* Used by the Overview cards: show the Rentals tab with this status filter (and all sources) */
-export function setRentalFilter(f, range) {
+export function setRentalFilter(f, range, extra = null) {
     rf = RF.includes(f) ? f : 'All';
     rsrc = '';
     state.rnRange = range || null;   // Reports cards pass the report's period
-    if (range)
+    state.rnScope = extra && (extra.type || extra.cat || extra.eq || extra.valid) ? extra : null;
+    if (range || state.rnScope)
         state.pastOpen.rn = true;
     renderRentals();
 }
@@ -358,7 +359,7 @@ export function revealRental(ref) {
     const g = groups().find(x => x.ref === ref);
     rf = 'All';
     rsrc = '';
-    state.rnRange = null;
+    state.rnRange = state.rnScope = null;
     if (g && isClosedRn(g))
         state.pastOpen.rn = true;
     renderRentals();
@@ -368,18 +369,37 @@ export function revealRental(ref) {
 ACT['rn-clear'] = () => {   // "Clear filters" in the empty state, and the Reports period chip
     rf = 'All';
     rsrc = '';
-    state.rnRange = null;
+    state.rnRange = state.rnScope = null;
     renderRentals();
 };
 
 export function renderRentals() {
-    const gs = groups();
-    // period from a Reports card: Returned is dated by the return, every other tab by when the order was made (as the report counts)
-    const inPeriod = g => !state.rnRange || g.lines.some(l => {
-        const t = rf === 'Returned' ? l.line_returned_at : l.created_at;
-        return t && dOf(t) >= state.rnRange[0] && dOf(t) <= state.rnRange[1];
-    });
-    const list = gs.filter(g => gMatch(g, rf) && (!rsrc || g.source === rsrc) && inPeriod(g)).sort(rnOrder);
+    const gs = groups(), sc = state.rnScope;
+    const lineDay = l => {
+        if (rf === 'Returned')
+            return l.line_returned_at ? dOf(l.line_returned_at) : '';
+        const bk = l.rental_type === 'Add-on' && l.booking_ref ? findBk(l.booking_ref) : null;
+        return dOf((bk && bk.start_at) || l.pickup_date || l.created_at);
+    };
+    const lineInPeriod = l => {
+        if (!state.rnRange)
+            return true;
+        const day = lineDay(l);
+        return !!day && day >= state.rnRange[0] && day <= state.rnRange[1];
+    };
+    const lineInScope = l => !sc || (
+        (!sc.eq || String(l.equipment_id) === String(sc.eq) || l.equipment_name === sc.eq)
+        && (!sc.cat || ((STK.find(e => e.equipment_id === l.equipment_id) || {}).category_name || 'Other') === sc.cat)
+    );
+    const inPeriod = g => !state.rnRange || g.lines.some(lineInPeriod);
+    const validOrder = g => !['Rejected', 'Cancelled'].includes(g.status)
+        && !(g.type === 'Add-on' && g.booking && ['Rejected', 'Cancelled'].includes((findBk(g.booking) || {}).status));
+    const inScope = g => !sc || (
+        (!sc.valid || validOrder(g))
+        && (!sc.type || g.type === sc.type)
+        && g.lines.some(l => lineInScope(l) && lineInPeriod(l))
+    );
+    const list = gs.filter(g => gMatch(g, rf) && (!rsrc || g.source === rsrc) && inPeriod(g) && inScope(g)).sort(rnOrder);
     if (rf === 'Overdue')
         list.sort((a, b) => Math.max(...b.lines.map(overdueHours)) - Math.max(...a.lines.map(overdueHours)));
     const cnt = f => f === 'Overdue' ? ' (' + gs.filter(g => gMatch(g, 'Overdue')).length + ')' : f === 'Pending' ? ' (' + gs.filter(g => g.status === 'Pending').length + ')' : '';
@@ -394,7 +414,7 @@ export function renderRentals() {
         rnActions(g)
     ];
     // nothing to show: say why, and offer the next step (same as the Bookings tab)
-    const filtered = rf !== 'All' || !!rsrc || !!state.rnRange;
+    const filtered = rf !== 'All' || !!rsrc || !!state.rnRange || !!state.rnScope;
     const empty = filtered
         ? emptyState({
             title: 'No rentals match these filters',
@@ -423,8 +443,19 @@ export function renderRentals() {
         ], undefined, empty);
     } else
         table = tbl(head, list.map(cells), undefined, empty);   // a status tab is picked on purpose: show all of its rows
-    const scope = state.rnRange
-        ? `<div class="scope" role="status"><span>From Reports: ${state.rnRange[0] === state.rnRange[1] ? shortDate(state.rnRange[0]) : shortDate(state.rnRange[0]) + ' to ' + shortDate(state.rnRange[1])}</span>${btn('rn-clear', '', 'Show all rentals', 1)}</div>`
+    const scEq = sc && sc.eq && ((STK.find(e => String(e.equipment_id) === String(sc.eq)) || {}).name || sc.eq);
+    const matchedItems = (sc || state.rnRange)
+        ? sum(list.flatMap(g => g.lines).filter(l => lineInScope(l) && lineInPeriod(l)).map(l => l.quantity))
+        : 0;
+    const scParts = [
+        sc && sc.type ? (sc.type + ' rentals') : sc && sc.valid ? 'Active & returned rentals' : '',
+        sc && sc.cat,
+        scEq,
+        (sc || state.rnRange) && `${pl(matchedItems, 'item')} across ${pl(list.length, 'order')}`,
+        state.rnRange && (state.rnRange[0] === state.rnRange[1] ? shortDate(state.rnRange[0]) : shortDate(state.rnRange[0]) + ' to ' + shortDate(state.rnRange[1]))
+    ].filter(Boolean);
+    const scope = scParts.length
+        ? `<div class="scope" role="status"><span>From Reports: ${esc(scParts.join(' \u00b7 '))}</span>${btn('rn-clear', '', 'Show all rentals', 1)}</div>`
         : '';
     $('#arn').innerHTML = scope + `<div class="row" style="margin-bottom:10px;justify-content:flex-start"><select id="rn-src" style="max-width:190px" aria-label="Rental source"><option value="">Online and onsite</option><option value="Online" ${rsrc === 'Online' ? 'selected' : ''}>Online rentals</option><option value="Onsite" ${rsrc === 'Onsite' ? 'selected' : ''}>Onsite rentals</option></select></div><div class="tabs">${RF.map(x => `<button data-rf="${x}" class="${x === rf ? 'on' : ''}">${RF_LABEL[x] || x}${cnt(x)}</button>`).join('')}</div>` +
         '<div class="card">' + table + '</div>';

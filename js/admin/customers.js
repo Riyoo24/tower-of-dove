@@ -5,7 +5,8 @@
 
 import { afterAction } from './bookings.js';
 import { BK, CUS, RL } from './data.js';
-import { ACT, OWNER, bkStatus, btn, dOf, dbtn, dlg, emptyState, money, num, run, showDlg, tb, tbl } from './helpers.js';
+import { ACT, OWNER, bkStatus, btn, dOf, dbtn, dlg, emptyState, money, num, run, showDlg, tbl } from './helpers.js';
+import { ledgerIn } from './transactionRecords.js';
 import { dueB, inspectionPhotoRow, lineStatus } from './rentals.js';
 import { repFlag } from './reputation.js';
 import { sb } from '../config/supabaseClient.js';
@@ -21,58 +22,92 @@ const SORTS = {
     name: (a, b) => (a.customer_name || '').localeCompare(b.customer_name || ''),
     spent: (a, b) => num(b.total_spent) - num(a.total_spent)
 };
+let cuScope = null;   // { mode: 'spent' | 'repeat' | 'once', range: [lo, hi], label } set when opened from Reports
+
+function scopeCustomerIds(sc) {
+    if (!sc || !sc.range)
+        return null;
+    const [lo, hi] = sc.range, inR = d => d >= lo && d <= hi;
+    if (sc.mode === 'spent') {
+        return new Set(ledgerIn(lo, hi).filter(r => r.total > 0).map(r => r.cid));
+    }
+    if (sc.mode === 'repeat' || sc.mode === 'once') {
+        const counted = BK.filter(b => ['Approved', 'In Progress', 'Completed'].includes(b.status));
+        const all = new Map(), inPeriod = new Set();
+        counted.forEach(b => {
+            all.set(b.customer_id, (all.get(b.customer_id) || 0) + 1);
+            if (inR(dOf(b.start_at)))
+                inPeriod.add(b.customer_id);
+        });
+        return new Set([...inPeriod].filter(id => sc.mode === 'repeat' ? (all.get(id) || 0) >= 2 : (all.get(id) || 0) < 2));
+    }
+    return null;
+}
+
 export function renderCustomers() {
     const q = ($('#cu-q').value || '').toLowerCase(), type = $('#cu-type').value;
-    const empty = q || type
+    const ids = scopeCustomerIds(cuScope);
+    const empty = q || type || cuScope
         ? emptyState({
             title: 'No customers match your search',
-            hint: 'Check the spelling, or try a phone number.',
-            action: btn('cu-clear', '', 'Clear search', 1)
+            hint: cuScope ? 'Clear the report filter to view all customers.' : 'Check the spelling, or try a phone number.',
+            action: btn('cu-clear', '', cuScope ? 'Show all customers' : 'Clear search', 1)
         })
         : emptyState({
             title: 'No customers yet',
             hint: 'Customers appear here when someone books or rents, or when you record an onsite booking.',
             action: '<a class="btn sm gold" href="#a-onb">Record an onsite booking</a>'
         });
-    tb('acu', ['Name', 'Phone', 'Account', 'Bookings', 'Rentals', 'Total spent', 'Status', ''],
-        CUS.filter(c => (!type || c.account_type === type) && (!q || `${c.customer_name} ${c.number}`.toLowerCase().includes(q)))
-            .sort(SORTS[$('#cu-sort').value] || SORTS['reg-old'])
-            .map(c => {
-                const off = c.status === 'Inactive',
-                    reg = c.account_type === 'Registered',
-                    hist = num(c.bookings) + num(c.rentals);
-                // registered accounts are disabled (or enabled again); a guest with no records can be removed
-                const owner = !OWNER ? '' : reg ? (off ? btn('cu-on', c.customer_id, 'Enable', 1) : dbtn('cu-off', c.customer_id, 'Disable'))
-                    : (hist === 0 ? dbtn('cu-del', c.customer_id, 'Remove') : '');
-                return [
-                    esc(c.customer_name) + repFlag(c.customer_id),
-                    esc(c.number || ''),
-                    c.account_type,
-                    String(c.bookings),
-                    String(c.rentals),
-                    money(c.total_spent),
-                    off ? '<span class="b rejected">Disabled</span>' : esc(c.status || 'Active'),
-                    btn('cu-hist', c.customer_id, 'History', 1) + owner
-                ];
-            }), empty);
+    const scope = cuScope
+        ? `<div class="scope" role="status"><span>From Reports: ${esc(cuScope.label)}</span>${btn('cu-clear', '', 'Show all customers', 1)}</div>`
+        : '';
+    const rows = CUS.filter(c => (!ids || ids.has(c.customer_id)) && (!type || c.account_type === type) && (!q || `${c.customer_name} ${c.number}`.toLowerCase().includes(q)))
+        .sort(SORTS[$('#cu-sort').value] || SORTS['reg-old'])
+        .map(c => {
+            const off = c.status === 'Inactive',
+                reg = c.account_type === 'Registered',
+                hist = num(c.bookings) + num(c.rentals);
+            // registered accounts are disabled (or enabled again); a guest with no records can be removed
+            const owner = !OWNER ? '' : reg ? (off ? btn('cu-on', c.customer_id, 'Enable', 1) : dbtn('cu-off', c.customer_id, 'Disable'))
+                : (hist === 0 ? dbtn('cu-del', c.customer_id, 'Remove') : '');
+            return [
+                esc(c.customer_name) + repFlag(c.customer_id),
+                esc(c.number || ''),
+                c.account_type,
+                String(c.bookings),
+                String(c.rentals),
+                money(c.total_spent),
+                off ? '<span class="b rejected">Disabled</span>' : esc(c.status || 'Active'),
+                btn('cu-hist', c.customer_id, 'History', 1) + owner
+            ];
+        });
+    $('#acu').innerHTML = scope + tbl(['Name', 'Phone', 'Account', 'Bookings', 'Rentals', 'Total spent', 'Status', ''], rows, undefined, empty);
 }
 /* Used by the Reports cards: show the Customers tab for one account type ('' = all), the biggest spenders first */
-export function setCustomerFilter(type) {
+export function setCustomerFilter(type, scope = null) {
     $('#cu-q').value = '';
     $('#cu-type').value = type || '';
     $('#cu-sort').value = 'spent';
+    cuScope = scope;
     renderCustomers();
 }
 
-ACT['cu-clear'] = () => {   // "Clear search" in the empty state
+ACT['cu-clear'] = () => {   // "Clear search" in the empty state, and "Show all customers" in the Reports banner
     $('#cu-q').value = '';
     $('#cu-type').value = '';
+    cuScope = null;
     renderCustomers();
 };
 
-$('#cu-q').addEventListener('input', renderCustomers);
+$('#cu-q').addEventListener('input', () => {
+    cuScope = null;
+    renderCustomers();
+});
 
-$('#cu-type').addEventListener('change', renderCustomers);
+$('#cu-type').addEventListener('change', () => {
+    cuScope = null;
+    renderCustomers();
+});
 
 $('#cu-sort').addEventListener('change', renderCustomers);
 

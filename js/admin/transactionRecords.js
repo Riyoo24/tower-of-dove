@@ -14,11 +14,12 @@
    - Search, studio, channel, status and service type filter the rows. The cards, the totals row and the CSV all follow the filters.
    ===================================================================== */
 
-import { BK, CHK, CUS, DMG, EXT, FIRST_LOAD, PAY, RL } from './data.js';
-import { ACT, OWNER, dOf, emptyState, money2, num, tExact } from './helpers.js';
+import { BK, CHK, CUS, DMG, EXT, FIRST_LOAD, PAY, RL, STK, STU } from './data.js';
+import { ACT, OWNER, dOf, dayDiff, emptyState, money2, num, setOpts, tExact } from './helpers.js';
+import { focusRows, rowMark } from './jump.js';
 import { csvDownload } from './export.js';
-import { lineIncome } from './income.js';
-import { $, $$, TODAY, esc, reducedMotion, shortDate, sum } from '../shared/utils.js';
+import { lineBase, paidLateFee } from './income.js';
+import { $, $$, TODAY, esc, manilaParts, reducedMotion, shortDate, sum } from '../shared/utils.js';
 
 const SEC = $('#a-custrec');
 
@@ -47,6 +48,7 @@ function gap(actual, plan) {
 
 /* ---- build the records from the loaded data ---- */
 let REC = [];
+const round2 = v => Math.round(num(v) * 100) / 100;
 
 function build() {
     const group = (list, key) => {
@@ -55,17 +57,29 @@ function build() {
         return m;
     };
     const pays = group(PAY.filter(p => p.status === 'Verified').sort((a, b) => a.payment_id - b.payment_id), 'reference');
-    const addOns = group(RL.filter(l => l.rental_type === 'Add-on' && l.booking_ref && !['Rejected', 'Cancelled'].includes(l.status)), 'booking_ref');
+    const allAddOns = group(RL.filter(l => l.rental_type === 'Add-on' && l.booking_ref && l.status !== 'Rejected'), 'booking_ref');
     const orders = group(RL.filter(l => l.rental_type === 'Outside'), 'rental_ref');
     const dmg = group(DMG, 'rental_ref');
     const ext = group(EXT.filter(x => x.status === 'Approved'), 'booking_ref');
     const chk = new Map(CHK.map(c => [c.booking_ref, c]));
     const acct = new Map(CUS.map(c => [c.customer_id, c.account_type]));
-    const base = l => lineIncome(l) - num(l.late_fee);   // the item without its late fee
+
+    const refPaidAmt = ref => sum((pays.get(ref) || []).map(p => num(p.amount) + num(p.balance_paid_amount)));
+    const splitEqLines = (ls, done, ef) => {
+        if (done)
+            return ls.map(l => ({ l, sales: round2(lineBase(l)) }));
+        const fullEq = sum(ls.map(lineBase));
+        if (!(ef > 0 && fullEq > 0 && ls.length))
+            return [];
+        const mapped = ls.map(l => ({ l, sales: round2(ef * (lineBase(l) / fullEq)) }));
+        mapped[mapped.length - 1].sales = round2(mapped[mapped.length - 1].sales + (round2(ef) - round2(sum(mapped.map(x => x.sales)))));
+        return mapped;
+    };
+    const paidDmgList = refs => refs.flatMap(r => (dmg.get(r) || []).filter(d => d.status === 'Paid' && num(d.amount) > 0));
 
     /* what was really paid, by GCash and by Cash, for these references (down payment, balance at the desk, extension,
-       add-ons, late and damage fees). main = the payment the customer made when booking. */
-    function paid(refs, lines) {
+       add-ons, paid late and damage fees). main = the payment the customer made when booking. */
+    function paid(refs, lines, countFees) {
         let gc = 0, cs = 0, main = null;
         const add = (m, a) => {
             if (a > 0) {
@@ -81,80 +95,145 @@ function build() {
             if (!main && p.kind !== 'Extension')
                 main = p;
         }));
-        lines.forEach(l => {
-            if (l.late_fee_paid_at)
-                add(l.late_fee_paid_method, num(l.late_fee));
-        });
-        refs.forEach(r => (dmg.get(r) || []).forEach(d => {
-            if (d.status === 'Paid')
-                add(d.paid_method, num(d.amount));
-        }));
-        return { gc, cs, main, by: [gc > 0 && 'GCash', cs > 0 && 'Cash'].filter(Boolean).join(' + ') };
+        if (countFees) {
+            lines.forEach(l => {
+                const lf = paidLateFee(l);
+                if (lf > 0)
+                    add(l.late_fee_paid_method || 'Cash', lf);
+            });
+            paidDmgList(refs).forEach(d => add(d.paid_method || 'Cash', num(d.amount)));
+        }
+        return { gc: round2(gc), cs: round2(cs), main, by: [gc > 0 && 'GCash', cs > 0 && 'Cash'].filter(Boolean).join(' + ') };
     }
-    const fees = (refs, lines) => sum(lines.map(l => num(l.late_fee))) + sum(refs.flatMap(r => (dmg.get(r) || []).map(d => num(d.amount))));
-    const finish = r => {
-        r.paid = r.gc + r.cs;
-        r.total = r.sf + r.ef + r.xf;
+    const finish = (r, done) => {
+        r.sf = round2(r.sf);
+        r.ef = round2(r.ef);
+        r.lf = round2(r.lf);
+        r.df = round2(r.df);
+        r.xf = round2(r.lf + r.df);
+        r.total = round2(r.sf + r.ef + r.xf);
+        if (done && r.total - (r.gc + r.cs) > 0.005)
+            r.cs = round2(r.cs + (r.total - (r.gc + r.cs)));
+        r.paid = round2(r.gc + r.cs);
+        r.by = [r.gc > 0 && 'GCash', r.cs > 0 && 'Cash'].filter(Boolean).join(' + ');
         return r;
     };
     const out = [];
 
     BK.filter(b => b.status === 'Completed' || b.status === 'Cancelled').forEach(b => {
-        const ls = addOns.get(b.booking_ref) || [], refs = [b.booking_ref, ...new Set(ls.map(l => l.rental_ref))];
-        const m = paid(refs, ls), done = b.status === 'Completed', c = chk.get(b.booking_ref);
+        const done = b.status === 'Completed';
+        const ls = (allAddOns.get(b.booking_ref) || []).filter(l => done ? l.status !== 'Cancelled' : true);
+        const addonRefs = [...new Set(ls.map(l => l.rental_ref))], refs = [b.booking_ref, ...addonRefs];
+        const m = paid(refs, ls, done), c = chk.get(b.booking_ref);
         const extra = sum((ext.get(b.booking_ref) || []).map(x => num(x.extra_hours)));
         const [an, al] = !c ? ['', 0] : c.by_name === 'Walk-in' ? ['walk-in', 0] : gap(c.checked_in_at, b.start_at);
         const [cn, cl] = done && b.actual_end_at ? gap(b.actual_end_at, b.end_at) : ['', 0];
         const hrs = Math.round(num(b.hours) * 100) / 100;
+        const bkPaid = refPaidAmt(b.booking_ref), addonPaid = sum(addonRefs.map(refPaidAmt));
+        const sf = done ? num(b.total_amount) : Math.min(bkPaid, num(b.total_amount));
+        const ef = done ? sum(ls.map(lineBase)) : Math.max(0, bkPaid - num(b.total_amount)) + addonPaid;
+        const lf = done ? sum(ls.map(paidLateFee)) : 0;
+        const dRows = done ? paidDmgList(refs) : [], df = sum(dRows.map(d => num(d.amount)));
+        const eqLines = splitEqLines(ls, done, ef);
+        const p = manilaParts(b.start_at);
         out.push(finish({
-            ref: b.booking_ref, name: b.customer_name, reg: !b.is_guest, tel: b.customer_number || '', src: b.source,
-            type: ls.length ? 'Booking + add-on' : 'Booking', studio: b.studio_name, iso: dOf(b.start_at),
+            ref: b.booking_ref, refs, cid: b.customer_id, name: b.customer_name, reg: !b.is_guest, tel: b.customer_number || '', src: b.source,
+            type: ls.length ? 'Booking + add-on' : 'Booking', studio: b.studio_name, iso: p.date, hour: p.hour,
             st: lo(tExact(b.start_at)), en: lo(tExact(b.end_at)), ext: extra ? `+${extra}h` : '', len: hrs + (hrs === 1 ? ' hr' : ' hrs'),
             arr: c ? lo(tExact(c.checked_in_at)) : '', note: an, late: al,
             co: done && b.actual_end_at ? lo(tExact(b.actual_end_at)) : '', cn, cl,
-            eq: ls.map(l => `${l.equipment_name} x${l.quantity}`), status: b.status, by: m.by, pref: m.main && m.main.method === 'GCash' ? m.main.gcash_reference || '' : '',
+            eq: ls.map(l => `${l.equipment_name} x${l.quantity}`), eqIds: [...new Set(ls.map(l => l.equipment_id))], eqLines,
+            feeRows: [
+                ...ls.filter(l => done && paidLateFee(l) > 0).map(l => ({ ref: l.rental_ref, bookingRef: b.booking_ref, who: b.customer_name, kind: 'Late fee', item: `${l.equipment_name} x${l.quantity}`, amount: paidLateFee(l), method: l.late_fee_paid_method || m.by || 'Cash', date: dOf(l.late_fee_paid_at || l.line_returned_at || b.start_at) })),
+                ...dRows.map(d => ({ ref: d.rental_ref, bookingRef: b.booking_ref, who: d.customer_name || b.customer_name, kind: 'Damage fee', item: `${d.equipment_name} x${d.quantity}`, amount: num(d.amount), method: d.paid_method || m.by || 'Cash', date: dOf(d.paid_at || b.start_at) }))
+            ],
+            status: b.status, by: m.by, pref: m.main && m.main.method === 'GCash' ? m.main.gcash_reference || '' : '',
             down: b.source === 'Online' && !!m.main && m.main.payment_option === 'down',
-            sf: done ? num(b.total_amount) : m.gc + m.cs, ef: done ? sum(ls.map(base)) : 0, xf: done ? fees(refs, ls) : 0,
-            gc: m.gc, cs: m.cs, ts: new Date(b.start_at).getTime()
-        }));
+            sf, ef, lf, df, gc: m.gc, cs: m.cs, ts: new Date(b.start_at).getTime() || 0
+        }, done));
     });
 
     orders.forEach((ls, ref) => {
         const o = ls[0];
         if (o.status !== 'Returned' && o.status !== 'Cancelled')
             return;
-        const m = paid([ref], ls), done = o.status === 'Returned';
+        const done = o.status === 'Returned', m = paid([ref], ls, done);
         const issued = ls.map(l => l.issued_at).filter(Boolean).sort()[0];
         const back = done ? ls.map(l => l.line_returned_at).filter(Boolean).sort().pop() : '';
         const due = ls.map(l => l.due_at).filter(Boolean).sort().pop();
         const [bn, bl] = back && due ? gap(back, due) : ['', 0];
-        const days = Math.max(1, Math.round((new Date(o.return_date) - new Date(o.pickup_date)) / 864e5) || 1);
+        const pickTs = o.pickup_date || issued || o.created_at, p = manilaParts(pickTs), pickIso = p.date;
+        const rHrs = Math.max(1, Math.round((new Date(o.return_date) - new Date(o.pickup_date)) / 36e5) || Math.round(num(o.rental_hours)) || 8);
+        const len = rHrs >= 24 && rHrs % 24 === 0 ? (rHrs / 24) + (rHrs === 24 ? ' day' : ' days') : rHrs + (rHrs === 1 ? ' hr' : ' hrs');
+        const ef = done ? sum(ls.map(lineBase)) : m.gc + m.cs;
+        const lf = done ? sum(ls.map(paidLateFee)) : 0;
+        const dRows = done ? paidDmgList([ref]) : [], df = sum(dRows.map(d => num(d.amount)));
+        const eqLines = splitEqLines(ls, done, ef);
         out.push(finish({
-            ref, name: o.customer_name, reg: acct.get(o.customer_id) === 'Registered', tel: o.customer_number || '', src: o.source,
-            type: 'Outside rental', studio: '-', iso: o.pickup_date, st: '', en: '', ext: '', len: days + (days === 1 ? ' day' : ' days'),
-            arr: issued ? lo(tExact(issued)) : '', note: issued ? (dOf(issued) === o.pickup_date ? 'issued on time' : 'issued ' + shortDate(dOf(issued))) : '', late: 0,
+            ref, refs: [ref], cid: o.customer_id, name: o.customer_name, reg: acct.get(o.customer_id) === 'Registered', tel: o.customer_number || '', src: o.source,
+            type: 'Outside rental', studio: '-', iso: pickIso, hour: p.hour,
+            st: o.pickup_date ? lo(tExact(o.pickup_date)) : '', en: o.return_date ? lo(tExact(o.return_date)) : '', ext: '', len,
+            arr: issued ? lo(tExact(issued)) : '', note: issued ? (dOf(issued) === pickIso ? 'issued on time' : 'issued ' + shortDate(dOf(issued))) : '', late: 0,
             co: back ? lo(tExact(back)) : '', cn: back ? (bl ? 'returned ' + bn : 'returned on time') : '', cl: bl,
-            eq: ls.map(l => `${l.equipment_name} x${l.quantity}`), status: o.status, by: m.by, pref: m.main && m.main.method === 'GCash' ? m.main.gcash_reference || '' : '',
+            eq: ls.map(l => `${l.equipment_name} x${l.quantity}`), eqIds: [...new Set(ls.map(l => l.equipment_id))], eqLines,
+            feeRows: [
+                ...ls.filter(l => done && paidLateFee(l) > 0).map(l => ({ ref, bookingRef: '', who: o.customer_name, kind: 'Late fee', item: `${l.equipment_name} x${l.quantity}`, amount: paidLateFee(l), method: l.late_fee_paid_method || m.by || 'Cash', date: dOf(l.late_fee_paid_at || l.line_returned_at || pickTs) })),
+                ...dRows.map(d => ({ ref, bookingRef: '', who: d.customer_name || o.customer_name, kind: 'Damage fee', item: `${d.equipment_name} x${d.quantity}`, amount: num(d.amount), method: d.paid_method || m.by || 'Cash', date: dOf(d.paid_at || pickTs) }))
+            ],
+            status: o.status, by: m.by, pref: m.main && m.main.method === 'GCash' ? m.main.gcash_reference || '' : '',
             down: o.source === 'Online' && !!m.main && m.main.payment_option === 'down',
-            sf: 0, ef: done ? sum(ls.map(base)) : m.gc + m.cs, xf: done ? fees([ref], ls) : 0,
-            gc: m.gc, cs: m.cs, ts: issued ? new Date(issued).getTime() : new Date(o.pickup_date + 'T00:00:00+08:00').getTime()
-        }));
+            sf: 0, ef, lf, df, gc: m.gc, cs: m.cs, ts: new Date(issued || o.pickup_date || o.created_at).getTime() || 0
+        }, done));
     });
     return out.filter(r => DONE.includes(r.status)).sort((a, b) => b.ts - a.ts || b.ref.localeCompare(a.ref));
 }
 
+/* Shared closed-transaction ledger used by Reports (Sales, Analytics, Rental, Customer) and Customers so every figure matches Transaction Records */
+export const ledgerRows = () => build();
+export const ledgerIn = (lo, hi) => build().filter(r => (!lo || r.iso >= lo) && (!hi || r.iso <= hi));
+
 /* ---- filters ---- */
-const mk = () => ({ q: '', svc: new Set(), studio: '', src: '', pre: OWNER ? 'all' : 'today', from: '', to: '', status: '', page: 0, ps: 10, sel: '10' });
+const mk = () => ({ q: '', svc: new Set(), studio: '', src: '', pre: OWNER ? 'all' : 'today', from: '', to: '', status: '', scope: null, page: 0, ps: 10, sel: '10' });
 const S = mk();
 const sm = (l, f) => l.reduce((a, r) => a + f(r), 0);
+const lateDaysOf = l => (l.line_returned_at && l.due_at) ? Math.max(0, dayDiff(dOf(l.line_returned_at), dOf(l.due_at))) : 0;
+
+/* Matches any extra facet set when a Reports card or chart jumps into Transaction Records */
+function scopeMatch(r, sc) {
+    if (!sc)
+        return true;
+    if (sc.eq && !r.eqIds.some(id => String(id) === String(sc.eq)))
+        return false;
+    const inSc = d => (!sc.from || d >= sc.from) && (!sc.to || d <= sc.to);
+    if (sc.mode === 'fees-paid')
+        return r.xf > 0;
+    if (sc.mode === 'dmg-paid')
+        return r.df > 0;
+    if (sc.mode === 'ret' || sc.mode === 'ret-on' || sc.mode === 'ret-late') {
+        const ls = RL.filter(l => l.line_returned_at && inSc(dOf(l.line_returned_at))
+            && (sc.mode === 'ret' ? true : sc.mode === 'ret-late' ? lateDaysOf(l) > 0 : lateDaysOf(l) <= 0));
+        const refs = new Set(ls.map(l => l.rental_type === 'Add-on' ? (l.booking_ref || l.rental_ref) : l.rental_ref));
+        return refs.has(r.ref) || r.refs.some(x => refs.has(x));
+    }
+    if (sc.mode === 'studio-rev')
+        return r.sf > 0;
+    if (sc.mode === 'equip-rev')
+        return r.ef > 0;
+    if (sc.mode === 'rev')
+        return r.total > 0;
+    return true;
+}
 
 function rows() {
-    const q = S.q.trim().toLowerCase();
+    const q = S.q.trim().toLowerCase(), sc = S.scope;
+    const byEventDate = sc && (sc.mode === 'ret' || sc.mode === 'ret-on' || sc.mode === 'ret-late');
     return REC.filter(r => {
         if (!OWNER) {
             if (r.iso !== TODAY)
                 return false;
-        } else if (S.pre !== 'all' && ((S.from && r.iso < S.from) || (S.to && r.iso > S.to)))
+        } else if (!byEventDate && S.pre !== 'all' && ((S.from && r.iso < S.from) || (S.to && r.iso > S.to)))
+            return false;
+        if (!scopeMatch(r, sc))
             return false;
         if (S.svc.size && !S.svc.has(r.type))
             return false;
@@ -170,11 +249,14 @@ function rows() {
 
 /* ---- cards ---- */
 function kpis(l) {
-    const on = l.filter(r => r.src === 'Online').length;
-    return [['Total records', l.length, `${on} online \u00b7 ${l.length - on} onsite`], ['Studio payments', money2(sm(l, r => r.sf)), 'room fees'],
-        ['Equipment and add-on payments', money2(sm(l, r => r.ef)), 'add-ons and outside rentals'], ['Late and damage fees', money2(sm(l, r => r.xf)), 'charged on top'],
-        ['Total collected', `<span class="rp-ok">${money2(sm(l, r => r.paid))}</span>`, `GCash ${money2(sm(l, r => r.gc))} \u00b7 Cash ${money2(sm(l, r => r.cs))}`]]
-        .map(([t, v, n]) => `<div class="rp-card"><span>${t}</span><b>${v}</b><small>${n}</small></div>`).join('');
+    const on = l.filter(r => r.src === 'Online').length, m = S.scope && S.scope.hi ? S.scope.mode : '';
+    return [
+        ['Total records', l.length, `${on} online \u00b7 ${l.length - on} onsite`, ''],
+        ['Studio sales', money2(sm(l, r => r.sf)), 'room fees', m === 'studio-rev' ? 'on' : ''],
+        ['Equipment & add-on sales', money2(sm(l, r => r.ef)), 'add-ons and outside rentals', m === 'equip-rev' ? 'on' : ''],
+        ['Late & damage fees', money2(sm(l, r => r.xf)), 'paid late and damage fees', m === 'fees-paid' || m === 'dmg-paid' ? 'on' : ''],
+        ['Total sales', `<span class="rp-ok">${money2(sm(l, r => r.total))}</span>`, `GCash ${money2(sm(l, r => r.gc))} \u00b7 Cash ${money2(sm(l, r => r.cs))}`, m === 'rev' ? 'on' : '']
+    ].map(([t, v, n, cls]) => `<div class="rp-card${cls ? ' ' + cls : ''}"><span>${t}</span><b>${v}</b><small>${n}</small></div>`).join('');
 }
 
 /* ---- table ---- */
@@ -194,7 +276,7 @@ function rowHtml(r, i) {
     const sched = out ? '' : `${r.st} - ${r.en}${r.ext ? ' ' + r.ext : ''}`;
     const cancelled = r.status === 'Cancelled';
     return `<tr class="cr-r row-in" style="--ri-d:${Math.min(i, 12) * 28}ms" data-cat="${CAT[r.type]}">
-   <td class="c-ref"><span class="ref-static rc-mono">${id}</span></td>
+   <td class="c-ref"><span class="ref-static rc-mono" ${rowMark(r.ref)}>${id}</span></td>
    <td class="c-cus"><b title="${esc(r.name)}">${esc(r.name)}</b>${r.reg ? '<span class="cr-tag user">Registered</span>' : '<span class="cr-tag guest">Guest</span>'}</td>
    <td class="c-chn" style="color:${r.src === 'Online' ? 'var(--info)' : 'var(--warn)'};font-weight:600">${esc(r.src)}</td>
    <td class="c-svc"><span class="cr-chip">${SVC[r.type]}</span></td>
@@ -209,7 +291,7 @@ function rowHtml(r, i) {
       <dl class="cr-facts">
          ${fact('Contact', r.tel ? esc(r.tel) : '<span class="mut">-</span>')}
          ${fact('Date', esc(fmtD(r.iso)))}
-         ${fact('Time', out ? '<span class="mut">-</span>' : `${esc(r.st)} - ${esc(r.en)}${r.ext ? ` <span class="cr-tag rc-ext">${esc(r.ext)} ext</span>` : ''}`)}
+         ${fact('Time', !r.st ? '<span class="mut">-</span>' : `${esc(r.st)} - ${esc(r.en)}${r.ext ? ` <span class="cr-tag rc-ext">${esc(r.ext)} ext</span>` : ''}`)}
          ${fact('Duration', esc(r.len))}
          ${fact(out ? 'Issued' : 'Arrived', noteOf(r.arr, r.note, r.late))}
          ${fact(out ? 'Returned' : 'Checked out', noteOf(r.co, r.cn, r.cl))}
@@ -296,9 +378,45 @@ const csvRow = r => [r.ref, r.name + (r.reg ? '' : ' (guest)'), r.tel, r.src, SV
     wn(r.arr, r.note), wn(r.co, r.cn), r.eq.length ? r.eq.join(', ') : 'None', r.status, r.by + (r.pref ? ' \u00B7 ' + r.pref : ''), payType(r) === '-' ? '' : payType(r),
     r2(r.sf), r2(r.ef), r2(r.xf), r2(r.total)];
 
+function renderScope(l = []) {
+    const box = $('#cr-scope');
+    if (!box)
+        return;
+    let sumTxt = '';
+    if (S.scope) {
+        const m = S.scope.mode;
+        if (m === 'studio-rev')
+            sumTxt = ' \u2014 Studio sales: ' + money2(sm(l, r => r.sf));
+        else if (m === 'equip-rev' && S.scope.eq)
+            sumTxt = ' \u2014 Item sales: ' + money2(sm(l, r => sum(r.eqLines.filter(x => String(x.l.equipment_id) === String(S.scope.eq)).map(x => x.sales))));
+        else if (m === 'equip-rev')
+            sumTxt = ' \u2014 Equipment & add-on sales: ' + money2(sm(l, r => r.ef));
+        else if (m === 'fees-paid')
+            sumTxt = ' \u2014 Late & damage fees: ' + money2(sm(l, r => r.xf));
+        else if (m === 'dmg-paid')
+            sumTxt = ' \u2014 Paid damage fees: ' + money2(sm(l, r => r.df));
+        else if (m === 'rev')
+            sumTxt = ' \u2014 Total sales: ' + money2(sm(l, r => r.total));
+    }
+    box.innerHTML = S.scope
+        ? `<div class="scope no-print" role="status"><span>From Reports: ${esc(S.scope.label + sumTxt)}</span><button type="button" class="btn sm line" data-clear="1">Show all records</button></div>`
+        : '';
+}
+
+function syncStudios() {
+    const sel = $('#cr-studio');
+    if (!sel || !STU.length)
+        return;
+    setOpts(sel, '<option value="">All studios</option>'
+        + STU.map(s => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')
+        + '<option value="OUT">Outside rentals</option>');
+    sel.value = S.studio;
+}
+
 /* ---- draw ---- */
 function data() {
     const l = rows(), size = S.sel === 'all' ? Infinity : S.ps, pages = Math.max(1, Math.ceil(l.length / size));
+    renderScope(l);
     S.page = Math.min(S.page, pages - 1);
     $('#cr-kp').innerHTML = kpis(l);
     const from = size === Infinity ? 0 : S.page * size, pg = l.slice(from, from + size);
@@ -310,11 +428,17 @@ function data() {
     const th = [['c-ref', 'Reference'], ['c-cus', 'Customer'], ['c-chn', 'Channel'], ['c-svc', 'Service type'], ['c-stu', 'Studio'], ['c-dat', 'Date'], ['c-sta', 'Status']]
         .map(([c, h]) => `<th class="${c}">${h}</th>`).join('')
         + '<th class="c-amt c-tot" style="color:var(--ok)">Total</th><th class="c-det"><span class="cr-sr">Details</span></th>';
-    const tf = `<tfoot><tr><td class="c-ref" style="color:var(--brand-hi)">TOTALS</td><td class="mut">${l.length} record${l.length === 1 ? '' : 's'}</td><td colspan="5" class="mut" style="text-align:right;font-weight:400">Total collected (filtered):</td>`
+    const tf = `<tfoot><tr><td class="c-ref" style="color:var(--brand-hi)">TOTALS</td><td class="mut">${l.length} record${l.length === 1 ? '' : 's'}</td><td colspan="5" class="mut" style="text-align:right;font-weight:400">Total sales (filtered):</td>`
         + `<td class="c-amt c-tot" style="color:var(--ok)">${money2(sm(l, r => r.total))}</td><td></td></tr></tfoot>`;
+    const revScope = S.scope && ['rev', 'studio-rev', 'equip-rev', 'fees-paid', 'dmg-paid'].includes(S.scope.mode);
+    const hint = revScope
+        ? 'Transaction Records lists finished and cancelled transactions. Verified payments for upcoming or active sessions are in Payments.'
+        : 'Adjust your search or filters to see records.';
+    const actions = (revScope ? '<a class="btn sm line" href="#a-pay">Open Payments</a> ' : '')
+        + '<button class="btn sm line" data-clear="1" type="button">Clear filters</button>';
     $('#cr-box').innerHTML = l.length
         ? `<div class="cr-scroll"><table class="cr-tbl"><thead><tr>${th}</tr></thead><tbody>${pg.map(rowHtml).join('')}</tbody>${tf}</table></div>`
-        : `<div class="cr-state">${emptyState({ title: 'No transaction records match these filters', hint: 'Adjust your search or filters to see records.', action: '<button class="btn sm line" data-clear="1" type="button">Clear filters</button>' })}</div>`;
+        : `<div class="cr-state">${emptyState({ title: 'No transaction records match these filters', hint, action: actions })}</div>`;
 }
 
 /* Details button: opens / closes the panel under the row (same behaviour as the Audit Trail) */
@@ -334,8 +458,99 @@ ACT['cr-det'] = (id, button) => {
 export function renderTransactionRecords() {
     if (!FIRST_LOAD)   // nothing loaded yet: keep the loading skeleton (shared/skeleton.js) instead of drawing "No records"
         return;
+    syncStudios();
     REC = build();
     data();
+}
+
+/* Used by Reports cards, charts and drill-downs: open Transaction Records filtered to the exact records behind a figure */
+export function setTransactionFilter({ range = null, status = '', svc = '', studio = '', src = '', q = '', eq = '', mode = '', label = '' } = {}) {
+    const { ps, sel } = S;
+    Object.assign(S, mk(), { ps, sel });
+    if (OWNER && range && range[0] && range[1]) {
+        S.pre = 'custom';
+        S.from = range[0];
+        S.to = range[1];
+    }
+    if (svc === 'studio')
+        S.svc = new Set(['Booking', 'Booking + add-on']);
+    else if (svc === 'equip')
+        S.svc = new Set(['Booking + add-on', 'Outside rental']);
+    else if (svc)
+        svc.split(',').filter(Boolean).forEach(x => S.svc.add(x));
+    S.status = status || '';
+    S.studio = studio || '';
+    S.src = src || '';
+    S.q = q || '';
+    const parts = [];
+    if (label)
+        parts.push(label);
+    else {
+        const modeLabel = {
+            rev: 'Sales records',
+            'studio-rev': 'Studio sales records',
+            'equip-rev': 'Equipment & add-on sales records',
+            'fees-paid': 'Late & damage fees',
+            'dmg-paid': 'Paid damage fees',
+            ret: 'Returned rentals',
+            'ret-on': 'Returned on time',
+            'ret-late': 'Returned late'
+        }[mode];
+        if (modeLabel)
+            parts.push(modeLabel);
+        else if (status)
+            parts.push(status + ' records');
+        if (studio)
+            parts.push(studio === 'OUT' ? 'Outside rentals' : studio);
+        if (src)
+            parts.push(src);
+        if (q)
+            parts.push(q);
+        if (eq)
+            parts.push((STK.find(e => String(e.equipment_id) === String(eq)) || {}).name || ('Item #' + eq));
+    }
+    const when = range && range[0] && range[1]
+        ? (range[0] === range[1] ? fmtD(range[0]) : shortDate(range[0]) + ' to ' + shortDate(range[1]) + ', ' + range[1].slice(0, 4))
+        : '';
+    const scopeText = [...parts, when].filter(Boolean).join(' \u00b7 ');
+    S.scope = scopeText || mode || eq ? { label: scopeText || 'Filtered records', mode, eq, hi: true, from: range ? range[0] : '', to: range ? range[1] : '' } : null;
+    syncStudios();
+    $('#cr-q').value = S.q;
+    $('#cr-studio').value = S.studio;
+    $('#cr-src').value = S.src;
+    $('#cr-st').value = S.status;
+    sync();
+    REC = build();
+    data();
+}
+
+/* Used by clickable references in Reports tables & drill-downs: open Transaction Records and highlight this closed transaction */
+export function revealTransaction(ref) {
+    const { ps, sel } = S;
+    Object.assign(S, mk(), { ps, sel });
+    syncStudios();
+    $('#cr-q').value = '';
+    $('#cr-studio').value = '';
+    $('#cr-src').value = '';
+    $('#cr-st').value = '';
+    sync();
+    REC = build();
+    const all = rows(), idx = all.findIndex(r => r.ref === ref || r.refs.includes(ref));
+    const targetRef = idx >= 0 ? all[idx].ref : ref;
+    const size = S.sel === 'all' ? Infinity : S.ps;
+    if (idx >= 0 && size !== Infinity)
+        S.page = Math.floor(idx / size);
+    data();
+    const det = document.getElementById('cr-d-' + targetRef);
+    const btn = SEC && SEC.querySelector(`[data-act="cr-det"][data-id="${CSS.escape ? CSS.escape(targetRef) : targetRef}"]`);
+    if (det && det.hidden) {
+        det.hidden = false;
+        if (btn) {
+            btn.setAttribute('aria-expanded', 'true');
+            btn.textContent = 'Hide';
+        }
+    }
+    focusRows('a-custrec', '#cr-box', targetRef);
 }
 
 /* ---- events ---- */
@@ -353,21 +568,38 @@ function resetFilters() {
 if (SEC) {
     if (!OWNER)
         $('#cr-dates').remove();   // staff see today only: there is no date bar to change
+    window.addEventListener('hashchange', () => {
+        if (location.hash !== '#a-custrec' && S.scope && S.scope.hi) {
+            S.scope.hi = false;
+            $$('#cr-kp .rp-card.on').forEach(el => el.classList.remove('on'));
+        }
+    });
     sync();
 
     SEC.addEventListener('click', e => {
+        if (S.scope && S.scope.hi) {
+            S.scope.hi = false;
+            $$('#cr-kp .rp-card.on').forEach(el => el.classList.remove('on'));
+        }
         const b = e.target.closest('button');
         if (!b)
             return;
         if (b.id === 'cr-csv')
             return csvDownload(`transaction-records-${TODAY}.csv`, [{ head: CSVH, rows: rows().map(csvRow) }]);
-        if (b.dataset.p)
+        if (b.dataset.p) {
+            S.scope = null;
             return setPre(b.dataset.p);
-        if (b.id === 'cr-sp')
+        }
+        if (b.id === 'cr-sp') {
+            S.scope = null;
             return step(-1);
-        if (b.id === 'cr-sn')
+        }
+        if (b.id === 'cr-sn') {
+            S.scope = null;
             return step(1);
+        }
         if (b.dataset.sv) {
+            S.scope = null;
             S.svc.has(b.dataset.sv) ? S.svc.delete(b.dataset.sv) : S.svc.add(b.dataset.sv);
             S.page = 0;
             sync();
@@ -411,15 +643,24 @@ if (SEC) {
             S.page = 0;
             return data();
         }
-        if (i === 'cr-q')
+        if (i === 'cr-q') {
             S.q = e.target.value;
-        else if (i === 'cr-studio')
+            S.scope = null;
+        }
+        else if (i === 'cr-studio') {
             S.studio = e.target.value;
-        else if (i === 'cr-src')
+            S.scope = null;
+        }
+        else if (i === 'cr-src') {
             S.src = e.target.value;
-        else if (i === 'cr-st')
+            S.scope = null;
+        }
+        else if (i === 'cr-st') {
             S.status = e.target.value;
+            S.scope = null;
+        }
         else if (i === 'cr-from' || i === 'cr-to') {
+            S.scope = null;
             S[i === 'cr-from' ? 'from' : 'to'] = e.target.value;
             S.pre = 'custom';
             if (S.from && S.to && S.from > S.to) {   // keep the range the right way round

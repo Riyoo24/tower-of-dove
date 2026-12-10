@@ -10,6 +10,7 @@ import { setCustomerFilter } from './customers.js';
 import { setEquipmentFilter } from './equipment.js';
 import { setRentalFilter } from './rentals.js';
 import { setReportCompare, setReportDay } from './reports.js';
+import { setTransactionFilter } from './transactionRecords.js';
 import { BK, CNT, DMG, RL, STK, STU } from './data.js';
 import { dmgOwed, dmgStatus } from './damage.js';
 import { playOverview } from './overviewMotion.js';
@@ -127,29 +128,54 @@ export function updateNavBadges() {
 
 /* ---- Overview and Reports cards are shortcuts: set the filter first, then open the tab ----
    Code = kind:arg, optionally followed by @from,to (the Reports period):
-   bk:Status[+Status]  rn:Status  pay:Status|Type  cu:Registered|Guest|all  eq:low|all  rp:day  rc:from,to  tab:id  ss */
+   tr:params  bk:Status[+Status][|params]  rn:Status[|params]  pay:Status[+Status]|Type  cu:Type[|mode]  eq:spec  rp:day  rc:from,to  tab:id  ss */
 export function goFromCard(code) {
-    const [kind, rest = ''] = [code.slice(0, code.indexOf(':')), code.slice(code.indexOf(':') + 1)];
+    const colon = code.indexOf(':');
+    const kind = colon < 0 ? code : code.slice(0, colon), rest = colon < 0 ? '' : code.slice(colon + 1);
     const [arg, span] = rest.split('@'), range = span ? span.split(',') : null;
-    if (kind === 'bk') {
-        const set = arg.split('+');
-        if (set.length > 1 || range)
-            setBookingFilter(set.length > 1 ? 'All' : set[0], '', true, { range, set: set.length > 1 ? set : null });   // a Reports card: its period and statuses
+    if (kind === 'tr') {
+        const p = new URLSearchParams(arg);
+        setTransactionFilter({
+            range,
+            status: p.get('status') || '',
+            svc: p.get('svc') || '',
+            studio: p.get('studio') || '',
+            src: p.get('src') || '',
+            q: p.get('q') || '',
+            eq: p.get('eq') || '',
+            mode: p.get('mode') || '',
+            label: p.get('label') || ''
+        });
+        location.hash = 'a-custrec';
+    } else if (kind === 'bk') {
+        const [stPart, qPart = ''] = arg.split('|'), p = new URLSearchParams(qPart);
+        const set = stPart.split('+'), studio = p.get('studio') || '', source = p.get('src') || '';
+        if (set.length > 1 || range || studio || source)
+            setBookingFilter(set.length > 1 ? 'All' : set[0], '', true, { range, set: set.length > 1 ? set : null, studio, source });   // a Reports card: its period, studio, source and statuses
         else
-            setBookingFilter(arg === 'Today' ? 'All' : arg, arg === 'Today' ? TODAY : '', arg === 'All');   // the Total bookings card also opens Past and closed
+            setBookingFilter(stPart === 'Today' ? 'All' : stPart, stPart === 'Today' ? TODAY : '', stPart === 'All');   // the Total bookings card also opens Past and closed
         location.hash = 'a-book';
     } else if (kind === 'rn') {
-        setRentalFilter(arg, range);
+        const [stPart, qPart = ''] = arg.split('|'), p = new URLSearchParams(qPart);
+        setRentalFilter(stPart, range, { type: p.get('type') || '', cat: p.get('cat') || '', eq: p.get('eq') || '', valid: p.get('valid') === '1' });
         location.hash = 'a-rent';
     } else if (kind === 'pay') {
         const [status, type] = arg.split('|');
         setPaymentFilter(status, type, range);
         location.hash = 'a-pay';
     } else if (kind === 'cu') {
-        setCustomerFilter(arg === 'all' ? '' : arg);
+        const [typePart, mode = ''] = arg.split('|'), type = typePart === 'all' ? '' : typePart;
+        const when = range ? (range[0] === range[1] ? shortDate(range[0]) : shortDate(range[0]) + ' to ' + shortDate(range[1])) : '';
+        const scope = mode && range
+            ? { mode, range, label: (mode === 'repeat' ? 'Repeat customers (2+ bookings)' : mode === 'once' ? 'Customers who booked once' : (type ? type + ' customers' : 'Customers') + ' who spent') + (when ? ', ' + when : '') }
+            : null;
+        setCustomerFilter(type, scope);
         location.hash = 'a-cust';
     } else if (kind === 'eq') {
-        setEquipmentFilter(arg === 'low');
+        const spec = arg.startsWith('cat=') ? 'cat:' + decodeURIComponent(arg.slice(4))
+            : arg.startsWith('item=') ? 'item:' + arg.slice(5)
+                : arg;
+        setEquipmentFilter(spec);
         location.hash = 'a-eqp';
     } else if (kind === 'rp') {
         setReportDay(arg);   // Reports is owner-only; the bars are only clickable for the owner

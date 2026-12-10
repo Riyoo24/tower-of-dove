@@ -39,17 +39,17 @@ export function buckets(lo, hi, recs, when, val, fmt = String, ddFor = null) {
     for (let d = lo; d <= hi && days.length < 400; d = addDays(d, 1))
         days.push(d);
     const oneDay = days.length === 1, weekly = days.length > 45;
-    const add = (label, name, hit) => {
+    const add = (label, name, hit, bLo, bHi) => {
         const m = pts.filter(hit), v = m.reduce((a, p) => a + p.v, 0);
-        items.push({ label, name, v, tip: `${name}: ${fmt(v)}`, dd: m.length && ddFor ? ddFor(m.map(p => p.r), name) : '' });
+        items.push({ label, name, v, tip: `${name}: ${fmt(v)}`, dd: m.length && ddFor ? ddFor(m.map(p => p.r), name, bLo, bHi) : '' });
     };
     if (oneDay)
         for (let h = 10; h < 22; h++)
-            add(hourLabel(h), hourLabel(h), p => p.date === days[0] && Math.min(21, Math.max(10, p.hour)) === h);
+            add(hourLabel(h), hourLabel(h), p => p.date === days[0] && Math.min(21, Math.max(10, p.hour)) === h, days[0], days[0]);
     else
         for (let i = 0; i < days.length; i += weekly ? 7 : 1) {
             const from = days[i], to = days[Math.min(i + (weekly ? 6 : 0), days.length - 1)], label = shortDate(from);
-            add(label, weekly ? `${label} to ${shortDate(to)}` : label, p => p.date >= from && p.date <= to);
+            add(label, weekly ? `${label} to ${shortDate(to)}` : label, p => p.date >= from && p.date <= to, from, to);
         }
     return { items, oneDay, weekly, per: oneDay ? 'hour' : weekly ? 'week' : 'day' };
 }
@@ -58,7 +58,7 @@ export function buckets(lo, hi, recs, when, val, fmt = String, ddFor = null) {
    three summary numbers. The drawing is done by revenueChart.js: the caller calls mountRevenueChart(mount) once the card is on screen.
    items = [{ label, name, v, tip, dd }], fmt writes a value (money or a count), axis writes an axis label, int = whole-number axis,
    prev = the same total for the period before, vs = "yesterday" | "previous 7 days". */
-export function trendCard({ id = 'rv', title, note, items, per, what = 'revenue', fmt, axis, int, prev, vs }) {
+export function trendCard({ id = 'rv', title, note, items, per, what = 'sales', fmt, axis, int, prev, vs }) {
     if (!items.some(i => i.v > 0))
         return { html: panel(title, '<p class="mut">Nothing in this period.</p>', note), mount: null };
     return {

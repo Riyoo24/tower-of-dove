@@ -23,6 +23,11 @@
     margin: 0;
 }
 
+.rp-card.on {
+    border-color: var(--brand-hi);
+    box-shadow: inset 0 0 0 1px var(--brand-hi);
+}
+
 /* ---- Report trend chart: the same size as the Overview chart (150px plot, 26px number, see .tc in admin.css) ---- */
 #rv .tc-plot {
     height: 150px;
@@ -156,4 +161,159 @@
 
 .rdelta.same {
     color: var(--mut);
+}
+
+/* ---- Reports filter bar (Report & Period dropdown menus, period stepper, custom range, Reset) ---- */
+#a-rep .rf-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 14px;
+    padding: 14px 16px;
+    margin: 0 0 16px;
+}
+
+#a-rep .rf-f {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+#a-rep .rf-f > label {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--mut);
+}
+
+#a-rep .rf-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: flex-start;
+    height: 40px;
+    min-width: 210px;
+    margin: 0;
+    padding: 0 12px;
+    white-space: nowrap;
+}
+
+#a-rep .rf-btn b {
+    flex: 1;
+    text-align: left;
+    font-weight: 600;
+}
+
+#a-rep .rf-btn .rf-ic {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+#a-rep .rf-btn[aria-disabled="true"] {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+#a-rep .rf-step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#a-rep .rf-arr {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    margin: 0;
+    font-size: 22px;
+    line-height: 1;
+}
+
+#a-rep .rf-rng {
+    min-width: 200px;
+    text-align: center;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+#a-rep .rf-bar input[type="date"] {
+    height: 40px;
+    min-height: 0;
+    margin: 0;
+    padding: 0 10px;
+    width: 160px;
+    background: var(--field);
+    border: 1px solid var(--field-bd);
+    border-radius: 8px;
+    font: inherit;
+    color: inherit;
+}
+
+#a-rep .rf-bar .dp-trigger {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+    min-height: 40px;
+    min-width: 170px;
+    margin: 0;
+    padding: 0 10px;
+    text-align: left;
+    font-weight: 400;
+}
+
+#a-rep .rf-bar .btn:not(.line):not(.sm) {
+    height: 40px;
+    margin: 0;
+}
+
+#a-rep .rf-end {
+    margin-left: auto;
+}
+
+#a-rep .rf-end .btn {
+    margin: 0;
+}
+
+.actmenu .rf-h {
+    font-size: 11px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    opacity: .6;
+}
+
+@media (max-width: 700px) {
+    #a-rep .rf-f {
+        flex: 1 1 100%;
+    }
+
+    #a-rep .rf-f > label.rf-sp {
+        display: none;
+    }
+
+    #a-rep .rf-btn,
+    #a-rep .rf-bar input[type="date"],
+    #a-rep .rf-bar .dp-trigger {
+        width: 100%;
+    }
+
+    #a-rep .rf-rng {
+        flex: 1;
+        min-width: 0;
+    }
+
+    #a-rep .rf-arr {
+        flex: none;
+    }
+
+    #a-rep .rf-end {
+        margin-left: 0;
+    }
 }

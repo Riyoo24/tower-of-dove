@@ -8,13 +8,40 @@
    { head, rows, total? } (rows = arrays of ready-made HTML cells). The keys are cleared each time a report is drawn.
    ===================================================================== */
 
+import { BK, RL } from './data.js';
 import { bkStatus, dOf, money2, num, tOf, tbl } from './helpers.js';
-import { lineIncome } from './income.js';
+import { lineBase, rentalDay } from './income.js';
 import { $, esc, shortDate, sum } from '../shared/utils.js';
 
 const DD = new Map();
 const SHOWN = 50;   // rows drawn in the panel; the module (or the CSV file) has them all
-const MODULE = { bk: 'Bookings', rn: 'Rentals', pay: 'Payments', cu: 'Customers', eq: 'Equipment' };
+const MODULE = { tr: 'Transaction Records', bk: 'Bookings', rn: 'Rentals', pay: 'Payments', cu: 'Customers', eq: 'Equipment' };
+
+/* A clickable reference that opens Transaction Records when the transaction is finished or cancelled,
+   or Bookings / Rentals when it is still open or rejected. */
+export function traceRef(ref, rentalRef = '') {
+    const shown = ref || rentalRef;
+    if (!shown)
+        return '-';
+    const b = BK.find(x => x.booking_ref === shown);
+    if (b) {
+        const closed = b.status === 'Completed' || b.status === 'Cancelled';
+        return `<a href="#${closed ? 'a-custrec' : 'a-book'}" class="reflink" data-trace="${closed ? 'tr' : 'bk'}" data-ref="${esc(b.booking_ref)}" title="Open in ${closed ? 'Transaction Records' : 'Bookings'}">${esc(shown)}</a>`;
+    }
+    const rKey = rentalRef || shown, ls = RL.filter(x => x.rental_ref === rKey);
+    if (ls.length) {
+        const l0 = ls[0];
+        if (l0.rental_type === 'Outside') {
+            const closed = l0.status === 'Returned' || l0.status === 'Cancelled';
+            return `<a href="#${closed ? 'a-custrec' : 'a-rent'}" class="reflink" data-trace="${closed ? 'tr' : 'rn'}" data-ref="${esc(l0.rental_ref)}" title="Open in ${closed ? 'Transaction Records' : 'Rentals'}">${esc(shown)}</a>`;
+        }
+        const bk = l0.booking_ref && BK.find(x => x.booking_ref === l0.booking_ref);
+        if (bk && (bk.status === 'Completed' || bk.status === 'Cancelled'))
+            return `<a href="#a-custrec" class="reflink" data-trace="tr" data-ref="${esc(bk.booking_ref)}" title="Open in Transaction Records">${esc(shown)}</a>`;
+        return `<a href="#a-rent" class="reflink" data-trace="rn" data-ref="${esc(l0.rental_ref)}" title="Open in Rentals">${esc(shown)}</a>`;
+    }
+    return esc(shown);
+}
 
 export function closeDrill() {
     const el = $('#rp-dd');
@@ -64,19 +91,31 @@ export function openDrill(key, from) {
 export const bkTbl = bs => ({
     head: ['Reference', 'Customer', 'Studio', 'When', 'Hours', 'Status', 'Total'],
     rows: bs.slice().sort((a, b) => new Date(a.start_at) - new Date(b.start_at)).map(b => [
-        esc(b.booking_ref), esc(b.customer_name), esc(b.studio_name), `${shortDate(dOf(b.start_at))}, ${tOf(b.start_at)}`,
+        traceRef(b.booking_ref), esc(b.customer_name), esc(b.studio_name), `${shortDate(dOf(b.start_at))}, ${tOf(b.start_at)}`,
         String(Math.round(num(b.hours))), esc(bkStatus(b.status)), money2(b.total_amount)
     ]),
     total: 'Total value ' + money2(sum(bs.map(b => num(b.total_amount))))
 });
 
-export const lnTbl = ls => ({
-    head: ['Order', 'Customer', 'Item', 'Type', 'Date', 'Est. income'],
-    rows: ls.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).map(l => [
-        esc(l.rental_type === 'Add-on' ? (l.booking_ref || l.rental_ref) : l.rental_ref), esc(l.customer_name),
-        `${esc(l.equipment_name)} x${l.quantity}`, esc(l.rental_type), shortDate(dOf(l.created_at)), money2(lineIncome(l))
+export const lnTbl = ls => {
+    const val = l => l._sales !== undefined ? num(l._sales) : lineBase(l);
+    return {
+        head: ['Order', 'Customer', 'Item', 'Type', 'Date', 'Sales'],
+        rows: ls.slice().sort((a, b) => rentalDay(a, BK).localeCompare(rentalDay(b, BK))).map(l => [
+            traceRef(l.rental_type === 'Add-on' ? (l.booking_ref || l.rental_ref) : l.rental_ref, l.rental_ref), esc(l.customer_name),
+            `${esc(l.equipment_name)} x${l.quantity}`, esc(l.rental_type), shortDate(rentalDay(l, BK)), money2(val(l))
+        ]),
+        total: `${sum(ls.map(l => l.quantity))} item${sum(ls.map(l => l.quantity)) === 1 ? '' : 's'} &middot; Sales ${money2(sum(ls.map(val)))}`
+    };
+};
+
+export const trTbl = (rs, field = 'total') => ({
+    head: ['Reference', 'Customer', 'Service', 'Studio', 'Date', 'Status', 'Sales'],
+    rows: rs.slice().sort((a, b) => a.iso.localeCompare(b.iso) || a.ts - b.ts).map(r => [
+        traceRef(r.ref), esc(r.name), esc(r.type), esc(r.type === 'Outside rental' ? '-' : r.studio),
+        shortDate(r.iso), esc(r.status), money2(r[field])
     ]),
-    total: `${sum(ls.map(l => l.quantity))} item${sum(ls.map(l => l.quantity)) === 1 ? '' : 's'} &middot; Estimated income ${money2(sum(ls.map(lineIncome)))}`
+    total: 'Total ' + money2(sum(rs.map(r => num(r[field]))))
 });
 
 export const revTbl = rs => ({
@@ -88,7 +127,7 @@ export const revTbl = rs => ({
 export const payTbl = ps => ({
     head: ['Reference', 'Customer', 'Type', 'Method', 'Paid on', 'Amount'],
     rows: ps.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).map(p => [
-        esc(p.reference), esc(p.customer_name), esc(p.kind || '-'), esc(p.method || '-'), `${shortDate(dOf(p.created_at))}, ${tOf(p.created_at)}`, money2(p.amount)
+        traceRef(p.reference), esc(p.customer_name), esc(p.kind || '-'), esc(p.method || '-'), `${shortDate(dOf(p.created_at))}, ${tOf(p.created_at)}`, money2(p.amount)
     ]),
     total: 'Total ' + money2(sum(ps.map(p => num(p.amount))))
 });

@@ -145,7 +145,8 @@ function refCell(p) {
 }
 
 export function renderPayments() {
-    const rows = [...PAY, ...damageRows(), ...lateRows()].filter(p => (state.payF === 'All' || tabOf(p) === state.payF) && (!payKind || p.kind === payKind)
+    const kindOk = p => !payKind || (payKind === 'Fee' ? isFee(p) : p.kind === payKind);
+    const rows = [...PAY, ...damageRows(), ...lateRows()].filter(p => (state.paySet ? state.paySet.includes(tabOf(p)) : state.payF === 'All' || tabOf(p) === state.payF) && kindOk(p)
         && (!paySrc || paySource(p) === paySrc)
         && (!payMeth || p.method === payMeth)
         && (!state.payRange || (dOf(p.created_at) >= state.payRange[0] && dOf(p.created_at) <= state.payRange[1])))
@@ -163,7 +164,7 @@ export function renderPayments() {
             : p.kind === DMG_KIND ? (p.status === 'Unpaid' ? btn('dmg-open', p.reference, 'Collect') : p.status === 'Pending' ? btn('dmg-open', p.reference, 'Verify') : btn('dmg-open', p.reference, 'Details', 1))
             : p.status === 'Pending' ? btn('pay-verify', p.payment_id, 'Verify') : btn('pay-verify', p.payment_id, 'Details', 1)
     ];
-const filtered = state.payF !== 'All' || !!(payKind || paySrc || payMeth || state.payRange);
+const filtered = state.payF !== 'All' || !!(payKind || paySrc || payMeth || state.payRange || state.paySet);
     const empty = filtered
         ? emptyState({
             title: 'No payments match these filters',
@@ -192,22 +193,26 @@ const filtered = state.payF !== 'All' || !!(payKind || paySrc || payMeth || stat
     } else
         table = tbl(head, rows.map(cells), undefined, empty);   // Pending / Rejected tab: show every row
     const sel = (id, label, opts, cur) => `<select id="${id}" aria-label="${label}" style="max-width:200px">${opts.map(([v, t]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-    // a Reports card opened this list: say which period it shows, with a way back to everything
-    const scope = state.payRange
-        ? `<div class="scope" role="status"><span>From Reports: ${state.payRange[0] === state.payRange[1] ? shortDate(state.payRange[0]) : shortDate(state.payRange[0]) + ' to ' + shortDate(state.payRange[1])}</span>${btn('pay-clear', '', 'Show all payments', 1)}</div>`
+    // a Reports card opened this list: say which period or status set it shows, with a way back to everything
+    const payScopeParts = [
+        state.paySet && (state.paySet.join(' + ') + (payKind === 'Fee' ? ' late & damage fees' : payKind ? ' ' + payKind.toLowerCase() + 's' : ' payments')),
+        state.payRange && (state.payRange[0] === state.payRange[1] ? shortDate(state.payRange[0]) : shortDate(state.payRange[0]) + ' to ' + shortDate(state.payRange[1]))
+    ].filter(Boolean);
+    const scope = payScopeParts.length
+        ? `<div class="scope" role="status"><span>From Reports: ${esc(payScopeParts.join(', '))}</span>${btn('pay-clear', '', 'Show all payments', 1)}</div>`
         : '';
     $('#apy').innerHTML = scope + '<div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px">' +
-        sel('pay-kind', 'Payments for', [['', 'All payment types'], ['Booking', 'Bookings'], ['Extension', 'Extensions'], ['Rental', 'Rentals'], [DMG_KIND, 'Damage fees'], [LATE_KIND, 'Late fees']], payKind) +
+        sel('pay-kind', 'Payments for', [['', 'All payment types'], ['Booking', 'Bookings'], ['Extension', 'Extensions'], ['Rental', 'Rentals'], [DMG_KIND, 'Damage fees'], [LATE_KIND, 'Late fees'], ...(payKind === 'Fee' ? [['Fee', 'Late & damage fees']] : [])], payKind) +
         sel('pay-src', 'Where it was made', [['', 'Online and onsite'], ['Online', 'Online'], ['Onsite', 'Onsite']], paySrc) +
         sel('pay-meth', 'Payment method', [['', 'GCash and cash'], ['GCash', 'GCash'], ['Cash', 'Cash']], payMeth)
         + '</div>' +
-        tabsHtml(['All', 'Pending', 'Unpaid', 'Verified', 'Rejected'], state.payF, 'pf')
+        tabsHtml(['All', 'Pending', 'Unpaid', 'Verified', 'Rejected'], state.paySet ? '' : state.payF, 'pf')
         + table;
 }
 
 ACT['pay-clear'] = () => {   // "Clear filters" in the empty state, and the Reports period chip
     state.payF = 'All';
-    state.payRange = null;
+    state.payRange = state.paySet = null;
     payKind = paySrc = payMeth = '';
     renderPayments();
 };
@@ -215,11 +220,13 @@ ACT['pay-clear'] = () => {   // "Clear filters" in the empty state, and the Repo
 /* Used by the Reports cards: show the Payments tab with this status tab and payment type, for the report's period.
    kind is one of the type names in the Payments for list ('' = all types). */
 export function setPaymentFilter(status, kind, range) {
-    state.payF = ['All', 'Pending', 'Unpaid', 'Verified', 'Rejected'].includes(status) ? status : 'All';
+    const set = status && status.includes('+') ? status.split('+') : null;
+    state.paySet = set;
+    state.payF = !set && ['All', 'Pending', 'Unpaid', 'Verified', 'Rejected'].includes(status) ? status : 'All';
     payKind = kind || '';
     paySrc = payMeth = '';
     state.payRange = range || null;
-    if (range)
+    if (range || set)
         state.pastOpen.pay = true;   // a verified payment of a finished booking sits in the closed group: never hide the rows the card counted
     renderPayments();
 }
@@ -229,7 +236,7 @@ export function setPaymentFilter(status, kind, range) {
 export function revealPayment(ref) {
     const mine = [...PAY, ...damageRows(), ...lateRows()].filter(p => p.reference === ref);
     state.payF = 'All';
-    state.payRange = null;
+    state.payRange = state.paySet = null;
     payKind = paySrc = payMeth = '';
     if (mine.length && mine.every(isClosedPay))
         state.pastOpen.pay = true;
@@ -262,6 +269,7 @@ $('#apy').addEventListener('click', e => {
     const t = e.target.closest('[data-pf]');
     if (t) {
         state.payF = t.dataset.pf;
+        state.paySet = null;
         renderPayments();
     }
 });
