@@ -9,6 +9,7 @@ import { refreshBook } from './book.js';
 import { askPolicies } from './policyModal.js';
 import { RELEASE, noShowSentence, releaseNote, runningLate, clock as releaseClock } from './noShow.js';
 import { loadMyBookings } from './data.js';
+import { limitBlock, paymentPendingBlock } from './rescheduleRules.js';
 import {
     askConfirm,
     dlg,
@@ -21,6 +22,7 @@ import { addonCards, addonMenuItems, runRentalAction } from './myRentals.js';
 import { ARROW, chip, currentTab, dateParts, dateTile, drawTabs, focusTab, moreButton, pill, todayManila, whenLabel, wireTabs } from './myCards.js';
 import { calendarEvent, downloadIcs } from '../shared/calendar.js';
 import { closeActionMenu, openActionMenu } from '../shared/actionMenu.js';
+import '../shared/tooltip.js';   // the floating dark tooltip of a locked button (data-ftip)
 import { BOOKINGS, firstBookableDate, isPastSlot, lastBookableDate, loadBusy, takenSlots } from '../shared/availability.js';
 import { HOLD_TOKEN, holdRescheduleSlots, releaseHold } from '../shared/holds.js';
 import { CUSTOMER_HOLD_TTL, CUSTOMER_IDLE_TTL, holdCountdown } from '../shared/holdTimer.js';
@@ -63,6 +65,11 @@ const CUTOFF_MSG = 'Changes and cancellations close 24 hours before your session
 
 const GUEST_CHANGE_MSG = 'To reschedule or cancel a guest booking, contact the studio. Log in to manage bookings online.';
 
+/* Why this booking cannot be rescheduled right now, or '' when it can: the payment is not verified yet (TC-RES-01),
+   the 24-hour cut-off has passed, or its one reschedule was already used (TC-RES-03; rescheduleRules.js).
+   The same text is the locked button's floating tooltip and the toast shown when it is clicked. */
+const rescheduleWhy = b => paymentPendingBlock(b) || (insideCutoff(b) ? CUTOFF_MSG : '') || limitBlock(b);
+
 /* the extension request of a booking that is waiting for staff (or the last one if it was rejected), as a note under the row */
 const pendingExt = ref => (state.EXT[ref] || []).find(x => x.status === 'Pending');
 
@@ -88,7 +95,8 @@ function bookingMenuItems(b) {
     if (b.status === 'Confirmed' || b.status === 'Pending') {
         items.push({ act: 'cal', label: 'Add to calendar' });
         if (isMember()) {   // changes need an account; guests contact the studio
-            items.push({ act: 'resched', label: 'Reschedule' });
+            const why = rescheduleWhy(b);   // a locked item stays in the menu: hover / focus explains it, a click shows the toast
+            items.push(why ? { act: 'resched', label: 'Reschedule', locked: true, tip: why } : { act: 'resched', label: 'Reschedule' });
             items.push({ act: 'cancel', label: 'Cancel booking', danger: true });
         }
     }
@@ -119,11 +127,15 @@ function runBookingAction(act, ref) {
     }
     if (!isMember())
         return toast(GUEST_CHANGE_MSG);
+    if (act === 'resched') {
+        const why = rescheduleWhy(b);
+        if (why)
+            return toast(why);   // the button looks disabled but can be clicked: say why
+        return openReschedule(b);
+    }
     if (insideCutoff(b))
         return toast(CUTOFF_MSG);
-    if (act === 'resched')
-        openReschedule(b);
-    else if (act === 'cancel')
+    if (act === 'cancel')
         confirmCancel(b);
 }
 
@@ -188,7 +200,9 @@ function nextSession(b) {
     const cutoff = startsAt(b).getTime() - 24 * 3600e3, now = Date.now(), locked = now >= cutoff;
     const from = b.created ? new Date(b.created).getTime() : NaN;
     const pct = Number.isFinite(from) && cutoff > from ? Math.min(1, Math.max(0, (now - from) / (cutoff - from))) : null;
-    const lockAttr = locked ? ` aria-disabled="true" title="${esc(CUTOFF_MSG)}"` : '';
+    // a locked button is not really disabled: it can be tapped, shows its reason in the floating tooltip (data-ftip) and as a toast
+    const reschedWhy = paymentPendingBlock(b) || (locked ? CUTOFF_MSG : '') || limitBlock(b), cancelWhy = locked ? CUTOFF_MSG : '';
+    const lockAttr = why => why ? ` aria-disabled="true" data-ftip="${esc(why)}"` : '';
     const payChip = b.down > 0 ? chip(`${b.payOpt === 'full' ? 'Full payment' : '50% down payment'} ${b.status === 'Pending' ? 'sent' : 'paid'}`) : '';
     const notes = [extNote(b), releaseNote(b)].filter(Boolean);
     const canChange = isMember() && ['Pending', 'Confirmed'].includes(b.status);   // guests have no account to change it with
@@ -212,8 +226,8 @@ function nextSession(b) {
             <div class="mc-btns">
                 ${ghostBtn('details', b.ref, 'Details')}
                 ${['Pending', 'Confirmed'].includes(b.status) ? ghostBtn('cal', b.ref, 'Add to calendar') : ''}
-                ${canChange ? `<button type="button" class="mc-ghost${locked ? ' is-locked' : ''}" data-bact="resched" data-ref="${esc(b.ref)}"${lockAttr}>Reschedule</button>` : ''}
-                ${canChange ? `<button type="button" class="mc-ghost mc-danger${locked ? ' is-locked' : ''}" data-bact="cancel" data-ref="${esc(b.ref)}"${lockAttr}>Cancel</button>` : ''}
+                ${canChange ? `<button type="button" class="mc-ghost${reschedWhy ? ' is-locked' : ''}" data-bact="resched" data-ref="${esc(b.ref)}"${lockAttr(reschedWhy)}>Reschedule</button>` : ''}
+                ${canChange ? `<button type="button" class="mc-ghost mc-danger${cancelWhy ? ' is-locked' : ''}" data-bact="cancel" data-ref="${esc(b.ref)}"${lockAttr(cancelWhy)}>Cancel</button>` : ''}
             </div>
         </div>
         ${notes.length ? `<div class="mc-note wide">${notes.join('<br>')}</div>` : ''}

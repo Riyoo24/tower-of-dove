@@ -440,6 +440,76 @@
     cursor: not-allowed;
 }
 
+/* A locked Actions-menu item: looks disabled, still focusable and clickable so it can explain itself */
+.actmenu button.is-locked {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+/* The floating dark tooltip (js/shared/tooltip.js, any element with data-ftip). Same card as the labels on the time slots:
+   dark box, amber border for "why you can't", white text, small pointer touching the element. */
+.ftip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 400;
+    width: max-content;
+    max-width: min(260px, calc(100vw - 16px));
+    padding: 7px 12px;
+    border: 1px solid var(--warn);
+    border-radius: 9px;
+    background: #1b1b21;
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: .1px;
+    text-align: left;
+    box-shadow: 0 8px 18px #00000090;
+    pointer-events: none;
+}
+
+.ftip[hidden] {
+    display: none;
+}
+
+.ftip:not([hidden]) {
+    animation: ftipIn .15s ease;
+}
+
+@keyframes ftipIn {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ftip:not([hidden]) {
+        animation: none;
+    }
+}
+
+.ftip-a {
+    position: absolute;
+    left: var(--ax, 50%);
+    width: 0;
+    height: 0;
+    border: 6px solid transparent;
+    transform: translateX(-50%);
+}
+
+.ftip[data-side="top"] .ftip-a {
+    top: 100%;
+    border-top-color: var(--warn);
+    border-bottom-width: 0;
+}
+
+.ftip[data-side="bottom"] .ftip-a {
+    bottom: 100%;
+    border-bottom-color: var(--warn);
+    border-top-width: 0;
+}
+
 .mc-more {
     width: 44px;
     padding: 0;

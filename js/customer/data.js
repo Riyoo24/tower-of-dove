@@ -6,6 +6,7 @@
 
 import { notifyStatusChanges } from './alerts.js';
 import { loadGrace, loadReleases, loadRentalReleases } from './noShow.js';
+import { loadRescheduleCounts } from './rescheduleRules.js';
 import { loadSwapOffers } from './swapChoice.js';
 import { state } from './state.js';
 import { sb } from '../config/supabaseClient.js';
@@ -240,6 +241,7 @@ async function loadMyBookingsNow() {
     if (!isMember())
         applyAccessMode(true);   // a saved booking replaces the "Find your booking" form (customer/myRentals.js)
     await loadMyExtensions();
+    await loadRescheduleCounts();   // which bookings already used their one reschedule (customer/rescheduleRules.js)
     await loadReleases();   // release time of confirmed bookings with a balance, and which cancelled ones were no-shows (customer/noShow.js)
     if (rentalsLoaded)
         renderMyBookings();   // first load: loadMyRentals() draws it once the add-ons are known

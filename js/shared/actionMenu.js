@@ -2,11 +2,15 @@
    shared/actionMenu.js - the "Actions" dropdown (customer My bookings / My rental, staff Bookings / Rentals)
    ONE menu element lives on the page (not inside a table, whose scroll box would clip it).
    openActionMenu(button, items, onPick, opts): items = [{ act, label, id?, danger?, disabled? }]; onPick(act) runs after the menu closes.
+   An item with locked: true and tip: 'why' looks disabled but stays clickable: hovering / focusing it shows the tip (shared/tooltip.js) and picking it
+   still calls onPick, so the page can show the same reason as a toast.
    opts.align = 'left' lines the menu's left edge up with the button (for a button at the left of the page); the default lines up the right edges.
    An item with an id keeps it as data-id: the staff page's data-act click handler (admin/helpers.js ACT) then runs it, so onPick is optional.
    ===================================================================== */
 
 let menuEl = null, menuBtn = null, menuOpts = {}, pick = null, watch = 0;
+
+const attr = v => String(v).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]));
 
 /* put the menu under its button (above it when there is no room below); runs on open and again while the page scrolls */
 function place() {
@@ -86,6 +90,8 @@ export function openActionMenu(btn, items, onPick, opts = {}) {
     pick = onPick;
     menuEl.innerHTML = items.map(it => it.disabled
         ? `<button type="button" role="menuitem" disabled>${it.label}</button>`
+        : it.locked
+            ? `<button type="button" role="menuitem" class="is-locked" aria-disabled="true" data-act="${attr(it.act)}" data-ftip="${attr(it.tip || '')}">${it.label}</button>`
         : `<button type="button" role="menuitem" data-act="${it.act}"${it.id !== undefined ? ` data-id="${String(it.id).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]))}"` : ''}${it.danger ? ' class="danger"' : ''}>${it.label}</button>`).join('');
     menuEl.hidden = false;
     menuBtn = btn;
