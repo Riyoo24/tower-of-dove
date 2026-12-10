@@ -1016,7 +1016,7 @@ export async function openBook(startIndex, prefill = null) {
             note: full ? 'Staff confirm your booking once your payment is verified. Nothing is left to pay at the studio. You can also use this code to look up your booking later.'
                 : 'Staff confirm your booking once your down payment is verified. Bring the balance to pay at the studio when you arrive. You can also use this code to look up your booking later.',
             extraActions: isMember() ? [] : [{
-                label: 'Register to save this booking',
+                label: 'Register to save',
                 className: 'line',
                 // the booking is added to the new account after the first login
                 onClick: () => openRegisterModal({

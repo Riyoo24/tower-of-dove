@@ -258,29 +258,80 @@ dialog#okdlg {
     font-style: italic;
 }
 
-/* secondary actions (View ID, Cancel rental, ...) above the closing button */
-.rc-xacts {
+/* the button row at the bottom of a receipt: the secondary action (Register to save this booking, View ID, ...) and the
+   closing Done sit side by side in equal halves, the same width, height, corners and text size. A long label wraps
+   inside its button; both buttons stay the same height. */
+.rc-acts {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 7px;
-    margin-top: 12px;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 14px;
 }
 
-.rc-xacts .btn {
+.rc-acts .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 56px;
     margin: 0;
+    padding: 10px 12px;
+    border-radius: 9px;
+    font-size: 15px;
+    line-height: 1.25;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
 }
 
-/* the closing button: full-width brand red like the prototype's Done */
-.rc-done {
-    width: 100%;
-    margin-top: 10px;
-    border-radius: 9px;
+/* secondary: outlined in the brand red */
+.rc-acts .rc-xact {
+    border-color: var(--brand);
+    color: var(--ink);
+}
+
+.rc-acts .rc-xact:hover:not(:disabled) {
+    background: #B3202F26;
+}
+
+/* the closing button: brand red like the prototype's Done */
+.rc-acts .rc-done {
+    width: auto;
+    margin: 0;
     box-shadow: 0 5px 14px #B3202F55;
 }
 
-.rc-done:hover:not(:disabled) {
+.rc-acts .rc-done:hover:not(:disabled) {
     box-shadow: 0 6px 18px #B3202F66;
+}
+
+/* an older ui.js without the .rc-acts row: the secondary buttons stack above Done */
+.rc-xacts {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.rc-xacts .btn {
+    width: 100%;
+    margin: 0;
+    padding: 12px 18px;
+    border-radius: 9px;
+    font-size: 15px;
+}
+
+.rc-xacts .btn.line {
+    border-color: var(--brand);
+    color: var(--ink);
+}
+
+.rc-done {
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px 18px;
+    border-radius: 9px;
+    font-size: 15px;
+    box-shadow: 0 5px 14px #B3202F55;
 }
 
 @media (max-width: 420px) {
@@ -311,6 +362,7 @@ dialog#okdlg {
 
     dialog#okdlg .rc-links,
     dialog#okdlg .rc-xacts,
+    dialog#okdlg .rc-acts,
     dialog#okdlg .rc-copy,
     dialog#okdlg .ok-calmenu {
         display: none !important;

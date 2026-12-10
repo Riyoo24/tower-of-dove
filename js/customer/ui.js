@@ -259,8 +259,10 @@ export function showSuccess({ title, label, ref, lines, note, shot, icon, status
         <p><b>${kind === 'rental' ? 'Rental' : 'Booking'} Reference Only:</b> Take a screenshot of this page or check your email for your confirmation copy. ${leadText}</p>
         <p class="rc-bir">(Note: This summary is for ${kind} verification only and is not a BIR-registered Official Receipt or Invoice.)</p>
       </div>
-      ${extraActions.length ? `<div class="rc-xacts">${extraActions.map((action, actionIndex) => `<button type="button" class="btn ${esc(action.className || 'line')}" data-extra-action="${actionIndex}">${esc(action.label)}</button>`).join('')}</div>` : ''}
-      <button type="button" class="btn gold rc-done" id="ok-done">${esc(doneLabel || 'Done')}</button>
+      <div class="rc-acts">
+        ${extraActions.map((action, actionIndex) => `<button type="button" class="btn ${esc(action.className || 'line')} rc-xact" data-extra-action="${actionIndex}">${esc(action.label)}</button>`).join('')}
+        <button type="button" class="btn gold rc-done" id="ok-done">${esc(doneLabel || 'Done')}</button>
+      </div>
     </div>`;
     okDlg.querySelectorAll('[data-extra-action]').forEach(actionButton => {
         actionButton.onclick = () => extraActions[Number(actionButton.dataset.extraAction)].onClick();
