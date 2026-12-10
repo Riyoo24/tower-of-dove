@@ -30,7 +30,7 @@ import {
     tbl,
     tblGrouped
 } from './helpers.js';
-import { arrivalText, checkInOf, checkInReady, needsCheckIn } from './checkInInfo.js';
+import { arrivalText, checkInItem, checkInOf, checkInReady, needsCheckIn } from './checkInInfo.js';
 import { loadGcashShots, payBlock, vdr } from './verify.js';
 import { bookingTrail } from './trail.js';
 import { focusRows, rowMark } from './jump.js';
@@ -73,7 +73,7 @@ function bkMenuItems(b) {
         ext = px ? item('ext-verify', 'Verify extension', false, px.extension_id) : item('bk-ext', 'Extend');   // a customer's extension request comes first
     /* Check in: when the customer arrived (a record only). The owner can undo a mistake. */
     const open = checkInReady() && ['Approved', 'In Progress'].includes(b.status),
-        ci = open && !checkInOf(id) ? [item('bk-checkin', 'Check in')] : [],
+        ci = open && !checkInOf(id) ? [checkInItem(b)].filter(Boolean) : [],
         undo = open && checkInOf(id) && OWNER ? [item('bk-uncheckin', 'Undo check-in')] : [];
     if (b.status === 'Approved')
         // Start session / Collect balance & start is offered only after the customer has checked in
@@ -309,8 +309,8 @@ export const doneLabel = b => owesOnComplete(b) ? 'Collect balance & complete' :
 const arrivedCell = b => {
     if (!checkInOf(b.booking_ref))
         return '<span class="mut">-</span>';
-    const [at, when] = arrivalText(b).split(', ');
-    return `${esc(at)}<br><span class="mut">${esc(when)}</span>`;
+    const [at, when] = arrivalText(b).split(' · ');
+    return `${esc(at)} <span class="mut">· ${esc(when)}</span>`;
 };
 
 /* Payment column: the payment status plus what is still to collect / that it became a full payment */

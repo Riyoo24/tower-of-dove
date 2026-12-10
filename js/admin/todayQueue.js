@@ -22,15 +22,15 @@
 import { BK, CHK_OK, DMG, RL } from './data.js';
 import { dmgOwed, dmgStatus } from './damage.js';
 import { balanceOf } from './bookings.js';
-import { needsCheckIn } from './checkInInfo.js';
+import { checkInWindow, needsCheckIn } from './checkInInfo.js';
 import { money, tOf, who } from './helpers.js';
 import { openLateFees } from './overview.js';
-import { groups, issueLabel, rentalBalance, setRentalFilter, waitingArrival } from './rentals.js';
+import { arrivalButtonOpen, groups, issueLabel, rentalBalance, setRentalFilter, waitingArrival } from './rentals.js';
 import { replacementPending } from './swapOffer.js';
 import { esc, manilaDay, manilaParts } from '../shared/utils.js';
 
 const MIN = 60000;
-const ARRIVE_WINDOW = 120 * MIN;   // an arrival shows up 2 hours before the booking starts
+const ARRIVE_WINDOW = 120 * MIN;   // a booking arrival shows up 2 hours before the booking starts (the check-in window)
 const END_WINDOW = 30 * MIN;       // a running session shows up 30 minutes before it ends
 const EPS = 0.005;
 
@@ -87,7 +87,7 @@ function collect(now) {
             return;
         const startsByToday = manilaParts(start).date <= today;   // Manila day; a booking on a later day is not today's job
         // 2. arrivals
-        if (CHK_OK && b.status === 'Approved' && startsByToday && start - now <= ARRIVE_WINDOW && end > now && needsCheckIn(b.booking_ref))
+        if (CHK_OK && b.status === 'Approved' && startsByToday && start - now <= ARRIVE_WINDOW && end > now && needsCheckIn(b.booking_ref) && checkInWindow(b, now).ok)
             timed.push({
                 type: 'arrive', key: `a:${b.booking_ref}`, ts: start, tone: start <= now ? 'warn' : 'info', title: b.customer_name,
                 sub: `${b.booking_ref}, ${b.studio_name}, starts ${tOf(b.start_at)}`, chip: when(start, now),
@@ -121,6 +121,8 @@ function collect(now) {
         const at = ms(g.type === 'Outside' ? g.lines[0].pickup_date : bk.start_at);
         if (at === null || manilaParts(at).date > today)
             return;
+        if (waitingArrival(g) && !arrivalButtonOpen(g))
+            return;   // Mark arrived is hidden outside 8:00 AM to 10:00 PM
         const bal = rentalBalance(g);
         timed.push({
             type: 'arrive', key: `r:${g.ref}`, ts: at, tone: at <= now ? 'warn' : 'info', title: g.customer || g.ref,

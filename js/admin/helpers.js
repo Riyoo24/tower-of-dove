@@ -40,6 +40,19 @@ export const tExact = ts => {
     return (p.hour % 12 || 12) + ':' + String(p.minute).padStart(2, '0') + ' ' + (p.hour < 12 ? 'AM' : 'PM');
 };
 
+/* How far from the scheduled time a customer arrived. diff = minutes (positive: late, negative: early).
+   Under 2 min: "On time". Under 60 min: "15 min early". 60 min or more: "18 hrs 8 min early" (never raw minutes like 1088). */
+export const offsetText = diff => {
+    const a = Math.abs(diff);
+    if (a < 2)
+        return 'On time';
+    const dir = diff > 0 ? 'late' : 'early';
+    if (a < 60)
+        return `${a} min ${dir}`;
+    const h = Math.floor(a / 60), m = a % 60;
+    return `${h} ${h === 1 ? 'hr' : 'hrs'}${m ? ` ${m} min` : ''} ${dir}`;
+};
+
 export const stampLabel = ts => new Date(ts).toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',

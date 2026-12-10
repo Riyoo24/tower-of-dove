@@ -16,11 +16,11 @@
 
 import { afterAction } from './bookings.js';
 import { RCHK, RCHK_OK, RREL } from './data.js';
-import { ACT, CONFIRM, OWNER, dlg, money, run, showDlg, tExact } from './helpers.js';
+import { ACT, CONFIRM, OWNER, dlg, money, offsetText, run, showDlg, tExact } from './helpers.js';
 import { groups, renderRentals, rentalBalance } from './rentals.js';
 import { sb } from '../config/supabaseClient.js';
 import { btnBusy, btnReset, btnSuccess } from '../shared/btnState.js';
-import { $, esc, shortDate, toast } from '../shared/utils.js';
+import { $, esc, manilaParts, shortDate, toast } from '../shared/utils.js';
 
 const HOLD_MIN = 15;
 const MAX_HOLDS = () => OWNER ? 3 : 1;
@@ -43,14 +43,20 @@ const isOutsideApproved = g => !!g && g.type === 'Outside' && g.status === 'Appr
 
 const who = g => `${g.ref} (${g.customer}${g.lines[0] && g.lines[0].pickup_date ? ', pick-up ' + shortDate(new Date(g.lines[0].pickup_date)) + ' ' + clock(g.lines[0].pickup_date) : ''})`;
 
-/* "12:07 PM, 7 min late" / "10 min early" / "on time" (a difference under 2 minutes counts as on time) */
+/* Mark arrived is only offered from 8:00 AM to 10:00 PM (Manila); outside them it is hidden.
+   There is no "too early" limit (116_checkin_windows.sql). */
+export function rentalArrivalOpen(g, now = Date.now()) {
+    const h = manilaParts(now).hour;
+    return h >= 8 && h < 22;
+}
+
+/* "12:07 PM · 7 min late" / "9:45 AM · 15 min early" / "2:52 AM · 18 hrs 8 min early" / "10:00 AM · On time" */
 export function rentalArrivalText(g) {
     const c = rentalCheckInOf(g.ref), l = g.lines[0];
     if (!c || !l || !l.pickup_date)
         return '';
     const diff = Math.round((new Date(c.checked_in_at) - new Date(l.pickup_date)) / 6e4);
-    const when = diff >= 2 ? `${diff} min late` : diff <= -2 ? `${-diff} min early` : 'on time';
-    return `${tExact(c.checked_in_at)}, ${when}`;
+    return `${tExact(c.checked_in_at)} · ${offsetText(diff)}`;
 }
 
 /* The chip shown in the Status cell of an Approved outside rental, in place of the Balance badge. ONE short chip, never stacked,
@@ -95,7 +101,8 @@ export function rentalReleaseMenuItems(g, now = Date.now()) {
         return OWNER ? [{ act: 'rn-uncheckin', id, label: 'Undo arrival' }] : [];
     const items = [];
     // a rental that is fully paid has no release time: it can still be marked as arrived (a record only)
-    items.push({ act: 'rn-checkin', id, label: 'Mark arrived' });
+    if (rentalArrivalOpen(g, now))
+        items.push({ act: 'rn-checkin', id, label: 'Mark arrived' });
     if (!r || !started(g, now))   // Hold and Release only once the pick-up time has come
         return items;
     const left = new Date(r.release_at).getTime() - now;

@@ -14,7 +14,7 @@ import { focusRows, rowMark } from './jump.js';
 import { photoBtn } from '../shared/imageViewer.js';
 import { listGcashProofs } from '../shared/gcashProof.js';
 import { lateFeeTrail } from './trail.js';
-import { rentalCheckInOf, rentalCheckInReady, rentalPickupPending, rentalReleaseLine, rentalReleaseMenuItems } from './rentalNoShow.js';
+import { rentalArrivalOpen, rentalCheckInOf, rentalCheckInReady, rentalPickupPending, rentalReleaseLine, rentalReleaseMenuItems } from './rentalNoShow.js';
 import { showStockShortage } from './equipment.js';
 import { handoffWarnings, waitingForItem } from './handoff.js';
 import { customerChose, equipmentImages, replacementPending, followUpOffer, groupByCategory, groupHeading, openOffersOfRental, outOfStockPending, paymentUnchecked, picHtml, shortOf, swapActions } from './swapOffer.js';
@@ -275,6 +275,9 @@ export const addonWaitingBooking = g => {
 /* An outside rental with a balance whose customer has not arrived yet cannot be issued: Mark arrived comes first (like a booking's Check in before
    Collect balance & start). Always false until 111_rental_no_show.sql has been run, so a site without it works as before. */
 export const waitingArrival = g => g.type === 'Outside' && g.status === 'Approved' && rentalCheckInReady() && !rentalCheckInOf(g.ref) && rentalBalance(g) > 0.005;
+
+/* Mark arrived is only offered from 8:00 AM to 10:00 PM (116_checkin_windows.sql) */
+export const arrivalButtonOpen = g => rentalArrivalOpen(g);
 
 export const issueLabel = g => addonWaitingBooking(g) ? startLabel(addonWaitingBooking(g)) : rentalBalance(g) > 0.005 ? 'Collect balance & issue' : 'Issue';
 

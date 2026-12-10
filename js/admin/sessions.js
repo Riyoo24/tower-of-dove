@@ -7,7 +7,7 @@
 
 import { BK, STU } from './data.js';
 import { balanceOf, doneLabel, findBk, pendingExt, startLabel } from './bookings.js';
-import { arrivalText, checkInOf, checkInReady } from './checkInInfo.js';
+import { arrivalText, checkInItem, checkInOf, checkInReady, checkInWindow } from './checkInInfo.js';
 import { releaseMenuItems, releaseOf } from './noShow.js';
 import { openActionMenu } from '../shared/actionMenu.js';
 import { repFlag } from './reputation.js';
@@ -73,7 +73,7 @@ const balanceChip = (b, word = 'Balance') => owes(b) ? [`${word} ${money(balance
 /* The Actions menu of a due card: the main step first, then Hold / Release now (see noShow.js) */
 function dueMenuItems(b) {
     const id = b.booking_ref, waiting = checkInReady() && !checkInOf(id);   // true: waiting for the customer to arrive
-    return [waiting ? { act: 'bk-checkin', id, label: 'Check in' } : { act: 'bk-go', id, label: startLabel(b) }, ...releaseMenuItems(b)];
+    return [waiting ? checkInItem(b) : { act: 'bk-go', id, label: startLabel(b) }, ...releaseMenuItems(b)].filter(Boolean);
 }
 
 document.addEventListener('click', e => {
@@ -130,7 +130,7 @@ function dueCard(b, st, now) {
         status: r ? (left <= 0 ? 'Releasing now' : `Releases in ${mins(left)} min`) : 'Due now', statusTone: soon ? 'bad' : 'warn',
         sub: r ? `No-show release at ${clock(r.release_at)}` : `Start time was ${tOf(b.start_at)}`,
         pct: r ? pctOf(new Date(b.start_at).getTime(), new Date(r.release_at).getTime(), now) : 0,
-        primary: waiting ? { act: 'bk-checkin', id, label: 'Check in' } : { act: 'bk-go', id, label: startLabel(b) }
+        primary: waiting ? (checkInWindow(b).ok ? { act: 'bk-checkin', id, label: 'Check in' } : null) : { act: 'bk-go', id, label: startLabel(b) }
     });
 }
 
@@ -149,7 +149,7 @@ function freeCard(st, now) {
             tags: [arrivalChip(next), balanceChip(next)], status: `Starts in ${mins(gap)} min`, sub: `At ${tOf(next.start_at)}`,
             pct: Math.round((UPCOMING - gap) / UPCOMING * 100),
             // early-bird customer: check in before the start time (a record only; the session still starts at its time)
-            primary: checkInReady() && !checkInOf(next.booking_ref) ? { act: 'bk-checkin', id: next.booking_ref, label: 'Check in' } : null
+            primary: checkInReady() && !checkInOf(next.booking_ref) && checkInWindow(next).ok ? { act: 'bk-checkin', id: next.booking_ref, label: 'Check in' } : null
         });
     return card({
         studio: st.name, tone: 'ok', pill: 'Available', cust: next ? next.customer_name : '', when, status: 'No session in progress',
